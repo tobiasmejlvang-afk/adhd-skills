@@ -1,7 +1,7 @@
-const prefix='pusterum-adhd-skills-',cacheName=prefix+'v2';
-const files=['./','./index.html','./app.js','./play.js','./plan.js','./toys.js','./sounds.js','./icons.js','./app.css','./plan.css','./sounds.css','./toys.css','./nat.webp','./puls.svg','./nunito.woff2','./icon-192.png','./icon-512.png','./manifest.webmanifest'];
+const prefix='pusterum-adhd-skills-',cacheName=prefix+'v3';
+const files=['./','./mechanics.css','./mechanics.js','./flow.css','./flow.js','./daily.js','./daily.css','./surface.css','./library.js','./lava.js','./index.html','./app.js','./play.js','./plan.js','./toys.js','./sounds.js','./icons.js','./app.css','./plan.css','./sounds.css','./toys.css','./nat.webp','./puls.svg','./nunito.woff2','./icon-192.png','./icon-512.png','./manifest.webmanifest'];
 const known=new Set(files.map(item=>new URL(item,self.registration.scope).href));
-self.addEventListener('install',event=>event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(files)).then(()=>self.skipWaiting())));
+self.addEventListener('install',event=>event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(files.map(path=>new Request(path,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(prefix)&&k!==cacheName).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{
  if(event.request.method!=='GET')return;
@@ -9,5 +9,10 @@ self.addEventListener('fetch',event=>{
  url.hash='';
  url.search='';
  if(!known.has(url.href))return;
- event.respondWith(caches.open(cacheName).then(async cache=>(await cache.match(url.href))||fetch(event.request)));
+ event.respondWith(caches.open(cacheName).then(async cache=>{
+   if(event.request.mode==='navigate'){
+     try{const response=await fetch(event.request);if(response.ok)return response}catch{}
+   }
+   return (await cache.match(url.href))||fetch(event.request);
+ }));
 });

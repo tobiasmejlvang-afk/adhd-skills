@@ -1,7 +1,7 @@
 (() => {
  'use strict';
  const $=sel=>document.querySelector(sel);
- const names={play:'Fingerleg',focus:'Fokus',notes:'Tanker',sounds:'Lyde',breath:'Åndedræt'};
+ const names={play:'Fingerleg',focus:'Fokus',notes:'Tanker',daily:'Hverdag',sounds:'Lyde',breath:'Åndedræt'};
  PATHS.vibration='<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M4 8v8M1 10v4m19-6v8m3-6v4"/>';
  const icon=(name,size=22)=>'<svg class="ic" aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+(PATHS[name]||'')+'</svg>';
  document.querySelectorAll('i[data-i]').forEach(i=>i.innerHTML=icon(i.dataset.i));
@@ -40,7 +40,21 @@
    else if(type==='up')tone(250+index*14,680+index*20,.12,.34);
    else tone(tick?790:490,tick?330:290,.075,tick?.22:.32);
  }
- const api={prefs,icon,feedback,toast,reduced:()=>prefs.reduced,go:page=>{location.hash=page},
+ function pluck(i){
+   if(prefs.buzz&&vibrates)try{navigator.vibrate(12)}catch{}
+   if(!prefs.sound)return;
+   prepareAudio();if(!ctx)return;
+   const scale=[196,220,261.63,293.66,329.63,392,440,523.25,587.33,659.26,784,880];
+   const freq=scale[Math.max(0,Math.round(i))%scale.length],t=ctx.currentTime;
+   [1,2,3.01].forEach((harmonic,j)=>{
+     const gain=ctx.createGain(),o=ctx.createOscillator(),finish=t+[1.25,.68,.37][j];
+     o.frequency.setValueAtTime(freq*harmonic*1.012,t);o.frequency.exponentialRampToValueAtTime(freq*harmonic,t+.045);
+     o.connect(gain);gain.connect(ctx.destination);
+     gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime([.16,.045,.02][j]*prefs.level/100,t+.009);
+     gain.gain.exponentialRampToValueAtTime(.0001,finish);o.start(t);o.stop(finish+.03);o.onended=()=>{o.disconnect();gain.disconnect()};
+   });
+ }
+ const api={prefs,icon,feedback,toast,pluck,reduced:()=>prefs.reduced,go:page=>{location.hash=page},
    timer:label=>{const el=$('#clock-mini');el.hidden=!label;el.textContent=label||''},
    playing:on=>{$('#sound-dot').hidden=!on}
  };
@@ -86,7 +100,7 @@
  const confirm=on=>{$('#confirm').hidden=!on;$('#erase').hidden=on;if(on)$('#cancel').focus()};
  $('#erase').onclick=()=>confirm(true);$('#cancel').onclick=()=>confirm(false);dialog.onclose=()=>confirm(false);
  $('#erase-yes').onclick=()=>{
-   try{for(const k of [key,'pusterum.plan.clock.v1','pusterum.plan.notes.v1'])localStorage.removeItem(k)}
+   try{for(const k of [key,'pusterum.plan.clock.v1','pusterum.plan.notes.v1','pusterum.daily.v1','pusterum.leg.v2'])localStorage.removeItem(k)}
    catch{dialog.close();toast('Browseren gav ikke adgang til gemte data.');return}
    location.reload();
  };
@@ -124,11 +138,12 @@
    });
    return {leave:pause};
  }
- const plan=window.initPlan(api),sounds=window.initSounds(api),breathe=breath();
+ const daily=window.initDaily(api),plan=window.initPlan(api),sounds=window.initSounds(api),breathe=breath();
  play=window.initPlay(api);
- const pages={play,notes:plan,focus:plan,sounds,breath:breathe};
+ const pages={play,daily,notes:plan,focus:plan,sounds,breath:breathe};
  let current;
  function navigate(){
+   document.querySelectorAll('dialog[open]').forEach(d=>d.close());
    const page=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'play';
    if(page!==current){
      pages[current]?.leave?.(current);
@@ -143,5 +158,9 @@
  }
  window.addEventListener('hashchange',navigate);navigate();
  document.querySelectorAll('nav a,.brand').forEach(el=>el.addEventListener('click',e=>{if(el.hash===location.hash){e.preventDefault();window.scrollTo(0,0)}}));
- if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+ if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
+   const service=navigator.serviceWorker,existing=!!service.controller;
+   service.addEventListener('controllerchange',()=>{if(existing)toast('Opdatering klar. Genindlæs siden, når du er klar.')});
+   service.register('./sw.js',{updateViaCache:'none'}).catch(()=>toast('Offlinekopien kunne ikke gemmes i denne browser.'));
+ }
 })();

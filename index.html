@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101014">
-<meta name="description" content="En pause til hænder og hoved. Prøv fingerleg, fokus, tanker, lyde og vejrtrækning i dit eget tempo.">
+<meta name="description" content="En pause til hænder og hoved. Prøv 12 fingerlege, fokus, tanker, rutiner, lyde og vejrtrækning i dit eget tempo.">
 <title>Pusterum · Fingerleg</title>
 <link rel="icon" href="puls.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
@@ -14,6 +14,10 @@
 <link rel="stylesheet" href="plan.css">
 <link rel="stylesheet" href="sounds.css">
 <link rel="stylesheet" href="toys.css">
+<link rel="stylesheet" href="daily.css">
+<link rel="stylesheet" href="mechanics.css">
+<link rel="stylesheet" href="flow.css">
+<link rel="stylesheet" href="surface.css">
 </head>
 <body>
 <div class="land" aria-hidden="true"></div>
@@ -21,11 +25,12 @@
  <div class="top">
   <a class="brand" href="#play" aria-label="Pusterum, gå til fingerleg"><img width="45" height="45" src="puls.svg" alt="">Pusterum</a>
   <nav aria-label="Værktøjer">
-   <a href="#play" aria-current="page"><i data-i="hand"></i>Fingerleg</a>
+   <a href="#play" aria-current="page"><i data-i="hand"></i><span class="long-label">Fingerleg</span><span class="short-label">Fingre</span></a>
    <a href="#focus"><i data-i="timer"></i>Fokus<span id="clock-mini" hidden></span></a>
    <a href="#notes"><i data-i="notebook-pen"></i>Tanker</a>
+   <a href="#daily"><i data-i="list-checks"></i>Hverdag</a>
    <a href="#sounds"><i data-i="audio-lines"></i>Lyde<span id="sound-dot" hidden aria-label="Afspiller"></span></a>
-   <a href="#breath"><i data-i="wind"></i>Åndedræt</a>
+   <a href="#breath"><i data-i="wind"></i><span class="long-label">Åndedræt</span><span class="short-label">Åndedræt</span></a>
   </nav>
   <div class="tools">
    <button id="full" aria-label="Fuld skærm" title="Fuld skærm"><i data-i="maximize"></i></button>
@@ -41,14 +46,16 @@
  </div>
  <div id="arena" role="group" aria-labelledby="toy-heading" aria-describedby="guide"></div>
  <div class="action-row">
-  <button id="reset"><i data-i="rotate-ccw"></i><span>Nulstil</span></button>
+  <button id="reset" aria-label="Nulstil"><i data-i="rotate-ccw"></i><span>Nulstil</span></button>
+  <button id="adapt" aria-haspopup="dialog"><i data-i="sliders-horizontal"></i>Tilpas</button>
   <button id="sound" aria-pressed="false"><i data-i="volume-x"></i>Lyd</button>
-  <button id="buzz" aria-pressed="false"><i data-i="vibration"></i>Vibration</button>
+  <button id="buzz" aria-label="Vibration" title="Vibration" aria-pressed="false"><i data-i="vibration"></i><span>Vibration</span></button>
  </div>
  <div id="dock" role="group" aria-label="Vælg fingerleg"></div>
 </section>
 <section id="focus" hidden></section>
 <section id="notes" hidden></section>
+<section id="daily" hidden></section>
 <section id="sounds" hidden></section>
 <section id="breath" hidden>
  <h1 class="page-title">Åndedræt</h1>
@@ -64,6 +71,18 @@
  </div>
 </section>
 </main>
+<dialog id="library" class="panel toy-dialog" aria-labelledby="libtitle">
+ <div class="dialogtitle"><h2 id="libtitle">Alle fingerlege</h2><button aria-label="Luk oversigt" data-close><i data-i="x"></i></button></div>
+ <p class="hint">Vælg en leg. Stjernen giver den en plads forrest.</p>
+ <div id="catalog"></div>
+ <p role="status" id="favnote"></p>
+</dialog>
+<dialog id="adjust" class="panel toy-dialog" aria-labelledby="adjusttitle">
+ <div class="dialogtitle"><h2 id="adjusttitle">Tilpas</h2><button aria-label="Luk tilpasning" data-close><i data-i="x"></i></button></div>
+ <div id="variants"></div>
+ <p class="hint" id="keyboard-help"></p>
+ <div class="adj-links"><button class="primary" data-close>Færdig</button></div>
+</dialog>
 <dialog id="prefs" class="panel" aria-labelledby="pref-title">
  <div class="dialogtitle"><h2 id="pref-title">Indstillinger</h2><button aria-label="Luk indstillinger" id="close"><i data-i="x"></i></button></div>
  <div id="switches"></div>
@@ -71,14 +90,19 @@
  <label class="volume" for="level">Lydstyrke for effekter<input type="range" min="1" max="100" value="45" id="level"></label>
  <div class="pick-palette"><h3>Boblernes farver</h3><div class="choices"><button data-color="spring">Neon</button><button data-color="ocean">Rav</button><button data-color="sand">Ild</button></div></div>
  <p class="hint" id="buzz-warning" hidden>Vibration er ikke tilgængelig i denne browser.</p>
- <p class="hint">Dine tanker, timer og valg gemmes kun i denne browser. Du kan bruge værktøjerne med touch, mus og tastatur. Brug piletasterne på boblepladen og mellemrum til at trykke.</p>
- <button id="erase">Ryd lokale data</button><div id="confirm" hidden><p>Vil du slette alle tanker og nulstille timer og indstillinger i denne browser?</p><button id="cancel">Annuller</button><button id="erase-yes">Ja, slet</button></div>
+ <p class="hint">Dine tanker, rutiner, timer og valg gemmes kun i denne browser. Du kan bruge værktøjerne med touch, mus og tastatur. Brug piletasterne på boblepladen og mellemrum til at trykke.</p>
+ <button id="erase">Ryd lokale data</button><div id="confirm" hidden><p>Vil du slette alle tanker, rutiner og tidsplaner samt nulstille timer, favoritter og indstillinger i denne browser?</p><button id="cancel">Annuller</button><button id="erase-yes">Ja, slet</button></div>
 </dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="icons.js"></script>
 <script src="plan.js"></script>
 <script src="sounds.js"></script>
 <script src="toys.js"></script>
+<script src="daily.js"></script>
+<script src="mechanics.js"></script>
+<script src="flow.js"></script>
+<script src="lava.js"></script>
+<script src="library.js"></script>
 <script src="play.js"></script>
 <script src="app.js"></script>
 </body></html>

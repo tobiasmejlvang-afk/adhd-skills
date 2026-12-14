@@ -65,6 +65,7 @@
     host.append(root);
     const rotor = root.querySelector('.pt-rotor');
     const weights = root.querySelectorAll('.pt-weight');
+    let segment=0;
     let width, angle = 0, speed = 0, frame = 0, last = 0, held = null;
     const scale = () => {
       width = Math.min(host.clientWidth * .95, host.clientHeight * 1.01);
@@ -83,7 +84,8 @@
       const dt = clamp((time-last)/1000, 0, .05);
       last = time;
       angle += speed * dt;
-      speed = Math.sign(speed) * Math.max(0, Math.abs(speed) * Math.exp(-.6*dt) - .56*dt);
+      if(api.variant===2&&segment!==Math.floor(angle*3/tau)){segment=Math.floor(angle*3/tau);api.feedback('tick');}
+      speed = Math.sign(speed) * Math.max(0, Math.abs(speed) * Math.exp(-[.6,.19,1.45][api.variant]*dt) - [.56,.22,1.3][api.variant]*dt);
       paint();
       if (api.reduced() || document.hidden) speed = 0;
       if (speed) frame = requestAnimationFrame(coast);
@@ -170,7 +172,7 @@
     const root = document.createElement('div');
     root.className = 'pt-abacus';
     host.append(root);
-    const count = 5, colors = ['Orange','Orange','Orange','Orange'];
+    const count = [5,3,7][api.variant], colors = ['Orange','Orange','Orange','Orange'];
     const rows = colors.map((color,i) => {
       const rod = document.createElement('div');
       rod.className = 'pt-rod';
@@ -187,10 +189,11 @@
       });
       let held = null, size = 0, gap = 0, last = -Infinity;
       const paint = () => balls.forEach((el,j) => {
+        el.setAttribute('aria-pressed',String(state[j]>=.5));
         el.style.left = (size*j + gap*state[j])+'px';
       });
       function resize() {
-        size = Math.min(rod.clientWidth*.15, rod.clientHeight*.8);
+        size = Math.min(rod.clientWidth*(.78/count), rod.clientHeight*.85);
         gap = rod.clientWidth - count * size;
         rod.style.setProperty('--diameter', size+'px');
         paint();
@@ -198,7 +201,7 @@
       function reset() {
         held = null;
         rod.classList.remove('pt-dragging');
-        const split = [2,4,1,3][i];
+        const split = Math.max(1,Math.min(count-1,Math.round([.4,.8,.2,.6][i]*count)));
         state.forEach((_,j) => {state[j] = +(j >= split);});
         resize();
       }

@@ -43,7 +43,8 @@
       catch { fallback(); }
     }
     let clock = cleanClock(read('clock'));
-    let items = [], chosen = null, expanded = null, editing = null, deleted = null;
+    const today = () => new Date().toLocaleDateString('sv-SE');
+    let priority=null,priorityDate='',items = [], chosen = null, expanded = null, editing = null, deleted = null;
     let showFinished = false, choosingTime = false, wake = 0, lastLabel = '';
     const drafts = new Map();
     const getTask = id => items.find(t => t.id === id);
@@ -51,6 +52,8 @@
     function loadItems(saved) {
       items = cleanList(saved?.items);
       chosen = saved?.chosen;
+      priorityDate=saved?.priorityDate;
+      priority=priorityDate===today() && getTask(saved?.priority) ? saved.priority : null;
       if (!currentTask()) chosen = null;
     }
     loadItems(read('notes'));
@@ -75,6 +78,13 @@
           </div>
           <div id="pl-duration"></div>
           <div id="pl-buttons"></div>
+          <div id="pl-park" hidden>
+            <form id="pl-capture" class="pl-line">
+              <input aria-label="Parker en tanke" id="pl-distraction" type="text" required maxlength="200" autocomplete="off" placeholder="Parker en tanke til senere">
+              <button type="submit" class="pl-icon" aria-label="Gem i Tanker" title="Gem i Tanker">${icon('plus')}</button>
+            </form>
+            <p id="pl-saved" role="status">Gem i Tanker, mens timeren fortsætter.</p>
+          </div>
         </div>
       </div>`;
     notes.innerHTML = `
@@ -160,6 +170,7 @@
         if (phase !== 'ready') actions += `<button class="pl-soft pl-reset" data-do="reset" title="Nulstil" aria-label="Nulstil timer">${icon('rotate-ccw')}</button>`;
       }
       byId('buttons').innerHTML = actions;
+      byId('park').hidden=phase==='ready'&&!byId('distraction').value;
     }
     function commitClock(next, target) {
       clock = next;
@@ -174,9 +185,16 @@
       if (!field || !field.reportValidity() || !validMins(field.valueAsNumber)) return null;
       return field.valueAsNumber;
     }
+    byId('distraction').oninput=()=>{byId('saved').textContent='Gem i Tanker uden at skifte opgave.'};
     focus.addEventListener('submit', event => {
       event.preventDefault();
       if (event.target.id === 'pl-create') addFocusTask();
+      if (event.target.id === 'pl-capture'){
+        const f=byId('distraction');
+        if(!f.value.trim()){f.focus();return}
+        makeTask(f.value);saveItems();f.value='';f.focus();
+        byId('saved').textContent=volatile?'Tanken er gemt i den åbne fane.':'Gemt i Tanker.';
+      }
       if (event.target.id === 'pl-custom') {
         const m = customValue();
         if (m) commitClock(freshClock(m), '[data-do="custom"]');
@@ -243,7 +261,7 @@
     }
     function saveItems() {
       if (!currentTask()) chosen = null;
-      write('notes', {items,chosen});
+      write('notes', {items,chosen,priority,priorityDate});
       renderTask();
       renderList();
     }
@@ -296,6 +314,7 @@
           <button class="pl-icon" type="submit" aria-label="Tilføj skridt">${icon('plus')}</button>
         </form>
         <div class="pl-options">
+          ${t.done?'':'<button data-do="priority" aria-pressed="'+(priority===t.id&&priorityDate===today())+'">'+icon('sun',17)+(priority===t.id&&priorityDate===today()?'Fjern fra i dag':'Vigtigst i dag')+'</button>'}
           <button data-do="edit">${icon('pencil',16)}Ret tanke</button>
           <button data-do="remove">${icon('trash-2',16)}Slet</button>
         </div>
@@ -309,6 +328,7 @@
         <div class="pl-row">
           ${tickbox(t,true)}
           <button class="pl-name" data-do="expand" aria-expanded="${open}" aria-label="${esc(t.text)} – vis eller skjul skridt">
+            ${t.id===priority&&priorityDate===today()&&!t.done?'<small class="pl-important">Dagens vigtigste</small>':''}
             <span>${esc(t.text)}</span>
             ${t.steps.length ? `<small>${count} af ${t.steps.length} skridt</small>` : ''}
           </button>
@@ -322,12 +342,15 @@
     }
     function renderList() {
       const active = items.filter(t => !t.done), finished = items.filter(t => t.done);
+      if(priorityDate!==today())priority=null;
+      active.sort((a,b)=>Number(b.id===priority)-Number(a.id===priority));
       byId('recover').innerHTML = deleted ? `<div class="pl-undo" role="status">
         ${deleted.type === 'note' ? 'Tanke slettet' : 'Skridt slettet'}
         <button data-do="undo">Fortryd</button>
         <button class="pl-icon" data-do="dismiss" aria-label="Luk">${icon('x',16)}</button>
       </div>` : '';
       byId('list').innerHTML = items.length ? `
+        ${active.length>1 ? '<div class="pl-suggest"><button data-do="choose">'+icon('lightbulb',18)+'Vælg én for mig</button></div>' : ''}
         ${active.map(row).join('')}
         ${finished.length ? `<button class="pl-finished pl-chevron" data-do="finished" aria-expanded="${showFinished}">
           Afsluttet (${finished.length})${icon('chevron-down',18)}</button>
@@ -401,7 +424,20 @@
       if (!b) return;
       const op = b.dataset.do;
       const task = getTask(b.closest('.pl-item')?.dataset.id);
-      if (op === 'expand') {
+      if(op==='priority'){
+        priorityDate=today();priority=priority===task.id?null:task.id;
+        saveItems();notes.querySelector('[data-do="priority"]')?.focus();
+        api.toast(priority?'Øverst på listen resten af dagen.':'Tanken er tilbage på sin plads.');
+      }else if(op==='choose'){
+        const available=items.filter(t=>!t.done&&t.id!==expanded);
+        if(!available.length)return;
+        expanded=available[Math.floor(Math.random()*available.length)].id;editing=null;
+        renderList();
+        const target=notes.querySelector('[data-id="'+expanded+'"] [data-do="focus"]');
+        target?.closest('.pl-item').classList.add('pl-suggestion');
+        target?.focus({preventScroll:true});target?.scrollIntoView({block:'center'});
+        api.toast('Her er et forslag. Vælg Fokus, når du er klar.');
+      }else if (op === 'expand') {
         expanded = expanded === task.id ? null : task.id;
         editing = null;
         const cls = b.classList.contains('pl-name') ? '.pl-name' : '.pl-chevron';
@@ -466,7 +502,7 @@
     renderActions();
     updateClock();
     return {
-      enter(page) { if (page === 'focus') updateClock(); },
+      enter(page) { if (page === 'focus') updateClock();if(page==='notes'&&priority&&priorityDate!==today())renderList(); },
       leave() {}
     };
   };

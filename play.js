@@ -1,12 +1,6 @@
 (() => {
 'use strict';
-const kinds = [
- ['pop','Bobler','Tryk eller stryg fingeren hen over boblerne.'],
- ['spin','Spinner','Giv den et skub, eller tryk for at starte og stoppe.'],
- ['beads','Perler','Tryk på perlerne, eller skub dem fra side til side.'],
- ['water','Vand','Lad fingrene lave ringe i vandet.'],
- ['draw','Tegn','Tegn bløde farvespor med en eller flere fingre.']
-];
+
 const palettes = {
  spring:['#ffac37','#ff9927','#ff891d','#ff7816','#ff6810','#ff5e0b','#ff4c0e','#ff411a'],
  ocean:['#ffcb55','#ffbd48','#ffb43d','#ffa732','#ff9e26','#ff951d','#ff8716','#ff7a0e'],
@@ -36,12 +30,26 @@ function mini(kind) {
 }
 window.initPlay=api=>{
  const host=document.getElementById('arena'),dock=document.getElementById('dock'),guide=document.getElementById('guide');
- let kind='pop',toy,active=false;
+ let toy,active=false;
+ const library=window.createLibrary(api,mini,()=>{if(active)mount()});
  const portrait=matchMedia('(max-width:940px) and (orientation:portrait)');
- const popped=new Set();
+ const popped=new Set();let lastGrid=-1;
  const canvasStates={};
- function bubbles(){
-   const board=document.createElement('div'),cols=portrait.matches?6:8,rows=cols===6?6:4,buttons=[],pointers=new Map();
+ function bubbles(variant){
+   const board=document.createElement('div'),cols=(portrait.matches?[6,5,4]:[8,6,4])[library.size],rows=portrait.matches?cols:cols/2,buttons=[],pointers=new Map(),pending=new Map();
+   if(lastGrid!==cols*rows){popped.clear();lastGrid=cols*rows}
+   board.style.gridTemplateColumns='repeat('+cols+',1fr)';board.style.gridTemplateRows='repeat('+rows+',1fr)';
+   const setPressed=(i,value)=>{
+     if(!buttons[i])return;
+     if(value)popped.add(i);else popped.delete(i);
+     buttons[i].setAttribute('aria-pressed',String(value));
+   };
+   const timed=(i,delay,run)=>{
+     clearTimeout(pending.get(i));pending.set(i,setTimeout(()=>{pending.delete(i);run()},delay));
+   };
+   const rebound=i=>{setPressed(i,true);timed(i,variant===1?950:720,()=>setPressed(i,false))};
+   const clearPending=()=>{pending.forEach(clearTimeout);pending.clear()};
+   if(variant)popped.clear();
    board.className='bubble-board';
    let focus=0;
    function paint(){
@@ -53,8 +61,17 @@ window.initPlay=api=>{
    }
    function press(i){
      if(!buttons[i])return;
-     if(popped.has(i))popped.delete(i);else popped.add(i);
-     buttons[i].setAttribute('aria-pressed',String(popped.has(i)));
+     if(!variant)setPressed(i,!popped.has(i));
+     else{
+       rebound(i);
+       if(variant===2){
+         const x=i%cols,y=Math.floor(i/cols);
+         for(let j=0;j<buttons.length;j++){
+           const d=Math.abs(j%cols-x)+Math.abs(Math.floor(j/cols)-y);
+           if(d>0&&d<=2&&!popped.has(j))timed(j,api.reduced()?0:d*97,()=>rebound(j));
+         }
+       }
+     }
      api.feedback(popped.has(i)?'pop':'up',i%cols);
    }
    function aim(i){
@@ -88,9 +105,9 @@ window.initPlay=api=>{
    };
    board.onpointermove=follow;
    board.onlostpointercapture=board.onpointerup=board.onpointercancel=e=>pointers.delete(e.pointerId);
-   return {paint,reset(){popped.clear();buttons.forEach(b=>b.setAttribute('aria-pressed','false'))},destroy(){pointers.clear()}};
+   return {paint,reset(){clearPending();popped.clear();buttons.forEach(b=>b.setAttribute('aria-pressed','false'))},destroy(){clearPending();if(variant)popped.clear();pointers.clear()}};
  }
- function canvasToy(type){
+ function canvasToy(type,variant){
    const water=type==='water',c=document.createElement('canvas'),ctx=c.getContext('2d');
    host.append(c);c.tabIndex=0;c.setAttribute('role','application');c.setAttribute('aria-label',water?'Vand. Flyt med piletaster, lav ringe med mellemrum.':'Tegneflade. Flyt med piletaster, slå stregen til eller fra med mellemrum.');
    let width,height,raf=0,paths=canvasStates[type]||[],points=new Map(),hue=7,ringTime=0;
@@ -104,19 +121,34 @@ window.initPlay=api=>{
        paths=paths.filter(p=>now-p.t<2150||api.reduced()).slice(-40);
        for(const p of paths){
          const t=api.reduced()?.33:Math.min(1,(now-p.t)/2150);
-         for(let j=0;j<4;j++){
-           const r=t*Math.min(width,height)*.58-j*13;if(r<1)continue;
-           ctx.beginPath();ctx.arc(p.x*width,p.y*height,r,0,7);ctx.lineWidth=6;ctx.strokeStyle='rgba(255,96,9,'+(.23*(1-t))+')';ctx.stroke();
+         for(let j=0;j<[4,2,6][variant];j++){
+           const r=t*Math.min(width,height)*[.58,.36,.91][variant]-j*[13,7,23][variant];if(r<1)continue;
+           ctx.beginPath();ctx.arc(p.x*width,p.y*height,r,0,7);ctx.lineWidth=[6,3,13][variant];ctx.strokeStyle='rgba(255,96,9,'+(.23*(1-t))+')';ctx.stroke();
            ctx.beginPath();ctx.arc(p.x*width,p.y*height,r+2,0,7);ctx.lineWidth=2.3;ctx.strokeStyle='rgba(255,156,62,'+(.92*(1-t))+')';ctx.stroke();
          }
        }
        if(paths.length&&!api.reduced())raf=requestAnimationFrame(paint);
      }else{
-       ctx.lineCap=ctx.lineJoin='round';ctx.lineWidth=Math.max(8,width*.021);
+       ctx.lineCap=ctx.lineJoin='round';ctx.lineWidth=Math.max(5,width*.016);
+       ctx.save();ctx.translate(width/2,height/2);ctx.shadowBlur=6;ctx.shadowColor='#ff5d1480';
        for(const path of paths){
-         ctx.beginPath();ctx.strokeStyle=path.color;ctx.moveTo(path.ps[0].x*width,path.ps[0].y*height);
-         for(const pt of path.ps)ctx.lineTo(pt.x*width+.01,pt.y*height+.01);ctx.stroke();
+         ctx.strokeStyle=path.color;ctx.lineWidth=path.m===2?Math.max(3,width*.008):Math.max(6,width*.018);
+         const copies=[1,2,8][path.m];
+         for(let k=0;k<copies;k++){
+           ctx.save();
+           if(path.m===2)ctx.rotate(Math.floor(k/2)*Math.PI/2);
+           if(k%2)ctx.scale(-1,1);
+           ctx.beginPath();
+           let prev=path.ps[0];
+           const X=p=>(p.x-.5)*width,Y=p=>(p.y-.5)*height;
+           ctx.moveTo(X(prev),Y(prev));
+           for(const pt of path.ps){
+             ctx.quadraticCurveTo(X(prev),Y(prev),(X(prev)+X(pt))/2,(Y(prev)+Y(pt))/2);prev=pt;
+           }
+           ctx.lineTo(X(prev)+.01,Y(prev)+.01);ctx.stroke();ctx.restore();
+         }
        }
+       ctx.restore();
      }
      if(c.matches(':focus-visible')){
        ctx.beginPath();ctx.arc(cursor.x*width,cursor.y*height,9,0,7);ctx.lineWidth=2;ctx.strokeStyle='#ffce98';ctx.stroke();
@@ -129,10 +161,11 @@ window.initPlay=api=>{
    }
    function add(id,pt,first){
      if(water){
-       const t=performance.now();if(!first&&t-ringTime<88)return;
-       paths.push({...pt,t});ringTime=t;if(api.reduced())paths=paths.slice(-5);
+       const t=performance.now();if(!first&&t-ringTime<[88,45,145][variant])return;
+       paths.push({...pt,t});ringTime=t;
+       if(variant===1&&!api.reduced())for(let j=0;j<2;j++)paths.push({x:pt.x+.19*Math.sin(t*.02+j*3),y:pt.y+.19*Math.cos(t*.017+j*3),t:t+j*75});if(api.reduced())paths=paths.slice(-5);
      }else{
-       if(first||!points.get(id)){hue=(hue+13)%48;const p={color:'hsl('+hue+',100%,62%)',ps:[]};paths.push(p);points.set(id,p);if(paths.length>240)paths.shift()}
+       if(first||!points.get(id)){hue=(hue+13)%48;const p={m:variant,color:'hsl('+hue+',100%,62%)',ps:[]};paths.push(p);points.set(id,p);if(paths.length>240)paths.shift()}
        let path=points.get(id);
        if(path.ps.length>3000)path.ps=path.ps.filter((p,i)=>!(i%2));
        path.ps.push(pt);
@@ -159,21 +192,27 @@ window.initPlay=api=>{
    };
    const observer=new ResizeObserver(resize);observer.observe(c);resize();
    if(water)paths=[{x:.27,y:.62,t:performance.now()-720},{x:.72,y:.35,t:performance.now()-410}];
-   return {reset(){paths=[];points.clear();cursor.down=false;request()},destroy(){if(!water)canvasStates[type]=paths;cancelAnimationFrame(raf);observer.disconnect()}};
+   return {undo(){paths.pop();points.clear();cursor.down=false;request()},reset(){paths=[];points.clear();cursor.down=false;request()},destroy(){if(!water)canvasStates[type]=paths;cancelAnimationFrame(raf);observer.disconnect()}};
  }
  function mount(){
    toy?.destroy();host.replaceChildren();
-   const selected=kinds.find(item=>item[0]===kind);
+   const selected=library.item,kind=library.current,variant=library.variant;
    document.querySelector('#toy-heading span').textContent=selected[1];guide.textContent=selected[2];
-   Array.from(dock.children).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.toy===kind)));
-   toy=kind==='pop'?bubbles():['spin','beads'].includes(kind)?window.createToy(kind,host,api):canvasToy(kind);
+   host.dataset.kind=kind;
+   undo.hidden=kind!=='draw';
+   const currentApi={...api,variant};
+   if(kind==='pop')toy=bubbles(variant);
+   else if(['spin','beads'].includes(kind))toy=window.createToy(kind,host,currentApi);
+   else if(['strings','sand','gel'].includes(kind))toy=window.createFlow(kind,host,currentApi);
+   else if(['switches','dial','zip'].includes(kind))toy=window.createMechanic(kind,host,currentApi);
+   else if(kind==='lava')toy=window.createLava(host,currentApi);
+   else toy=canvasToy(kind,variant);
+   if(kind==='draw')guide.textContent=['Tegn med én eller flere fingre.','Tegn i den ene side, og se den anden spejle sig.','Bevæg fingeren, og tegn et symmetrisk mønster.'][variant];
+   if(kind==='pop'&&variant)guide.textContent=variant===1?'Stryg over boblerne. De hopper selv op.':'Tryk på en boble, og send en bølge gennem pladen.';
  }
- kinds.forEach(([key,name])=>{
-   const b=document.createElement('button');b.dataset.toy=key;b.innerHTML=mini(key)+name;
-   b.onclick=()=>{if(kind!==key){kind=key;mount();api.feedback('tap')}};dock.append(b);
- });
+ const undo=document.createElement('button');undo.id='undo-line';undo.title='Fortryd sidste streg';undo.setAttribute('aria-label',undo.title);undo.innerHTML=api.icon('undo-2',19);undo.onclick=()=>toy?.undo?.();document.querySelector('.action-row').prepend(undo);
  document.querySelector('#reset').onclick=()=>{toy.reset();api.feedback('tap')};
- portrait.addEventListener('change',()=>{if(active&&kind==='pop')mount()});
+ portrait.addEventListener('change',()=>{if(active&&library.current==='pop')mount()});
  return {enter(){active=true;mount()},leave(){active=false;toy?.destroy();toy=null;host.replaceChildren()},paint(){toy?.paint?.()}};
 };
 })();
