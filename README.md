@@ -23,6 +23,25 @@ Vælg **Alle 12**. En stjerne giver hurtig adgang til en favorit. Du kan vælge 
 | Vand | Tegn i vandet med én eller flere fingre. Prøv dråber eller dønninger. |
 | Tegn | Tegn frit, spejl stregerne eller lav symmetriske mønstre. Du kan fortryde sidste streg. |
 
+### Lyd, bevægelse og vibration
+
+Prøv perler, der støder sammen, lynlåsen med et svingende greb og hjulet, som falder i hak. Vandet giver et plask, og hver streng har sin egen tone. Lydene dannes lokalt med Web Audio. Tryk på Lyd og Vibration for at vælge de sanseindtryk, der passer dig. Tandhjulet åbner bl.a. lydstyrke og vibrationspuls. Kort, Normal og Lang ændrer impulsernes varighed på enheder, der understøtter vibration. Der er også en indstilling til mindre bevægelse.
+
+## [Idérum](https://tobiasmejlvang-afk.github.io/adhd-skills/#ideas)
+
+Skriv en idé og vælg **Byg videre**, **Tænk vildt**, **Giv modspil** eller **Første skridt**. Vælg derefter *Spar med Glød*. Fortsæt med nye spørgsmål i samme samtale. Glød bruger et begrænset udsnit af de seneste beskeder. Modellen kan svare langsomt, misforstå dansk og tage fejl. Brug den til kreativ sparring og undlad at dele følsomme oplysninger.
+
+- **Lokal AI** starter kun efter dit valg. [Wllama](https://github.com/ngxson/wllama) 2.3.7 hentes via jsDelivr. Modelvægtene hentes fra Hugging Face i GGUF-format. Vælg [Qwen3 0.6B](https://huggingface.co/unsloth/Qwen3-0.6B-GGUF) på ca. 397 MB eller [Qwen3 1.7B](https://huggingface.co/unsloth/Qwen3-1.7B-GGUF) på ca. 1,11 GB. Computeren eller telefonen skal have tilstrækkelig ledig hukommelse. Der er ingen betalt API eller konto.
+- Ved download modtager filværterne almindelige netværksoplysninger, fx IP-adressen. Appen behandler beskeder på enheden og sender dem ikke til en AI-server. Browseren kan gemme model og programfiler til senere brug. Brug modelvalget til at fjerne filerne.
+- **Træk et spørgsmål** bruger lokale, færdigskrevne spørgekort. De fungerer også uden model og netadgang.
+- **Gem her** gemmer et øjebliksbillede i Mine idéer. Gem igen efter ændringer. Med **Til Tanker** kan du redigere og gemme et enkelt skridt på op til 200 tegn.
+
+## [Har jeg ADHD?](https://tobiasmejlvang-afk.github.io/adhd-skills/#screening)
+
+På små skærme ligger funktionen under **Mere** sammen med Lyde og Åndedræt. Voksne kan vælge en vejledende [ASRS-selvtest hos Nordisk Psykiatri](https://www.nordiskpsykiatri.dk/vidensbank/adhd-screening) eller hente [det danske ASRS-skema fra sundhed.dk](https://www.sundhed.dk/content/cms/69/139669_asrs_dansk.pdf). Begge links går til eksterne sider med egne privatlivsvilkår. Pusterum modtager ingen testresultater.
+
+I Pusterum giver fem frivillige refleksionsspørgsmål et personligt oplæg til lægen. Svarene ryddes, når du forlader funktionen, og deles aldrig med Glød. Unge under 18 får et eksempel på [hvordan man kan bede en voksen om hjælp](https://www.sundhed.dk/borger/patienthaandbogen/psyke-hos-boern/sygdomme/adhd/adhd-hvornaar-boer-man-soege-hjaelp/). En selvtest kan hverken fastslå eller udelukke ADHD. [Sundhed.dk beskriver, hvad en faglig udredning af voksne omfatter](https://www.sundhed.dk/sundhedsfaglig/kvalitet/kliniske-retningslinjer/selskaber/dmpg-adhd/udredning-af-adhd-hos-voksne-i-speciallaegepraksis/).
+
 ## Støtte i hverdagen
 
 - **Hverdag → Rutiner** har tre eksempler. Tilpas dem, eller lav dine egne med ét skridt pr. linje. Brug hele listen eller se ét skridt ad gangen. Du bestemmer selv, hvornår du starter forfra.
@@ -39,7 +58,7 @@ Vælg **Alle 12**. En stjerne giver hurtig adgang til en favorit. Du kan vælge 
 
 Har du åbnet en ældre udgave, så vent et øjeblik med netadgang og genindlæs siden.
 
-Tanker, timer, rutiner, tidsplan, favoritter og indstillinger følger den enkelte browser og synkroniseres ikke mellem enheder. Andre med adgang til samme browserprofil kan se dine tanker. Hvis du sletter browserdata, kan du miste dem. Du kan rydde appens gemte data i Indstillinger. Tegninger gemmes kun, mens siden er åben.
+Gemte idéer, tanker, timer, rutiner, tidsplan, favoritter og indstillinger følger den enkelte browser og synkroniseres ikke mellem enheder. Andre med adgang til samme browserprofil kan se dine gemte idéer og tanker. Hvis du sletter browserdata, kan du miste dem. Du kan rydde appens gemte data i Indstillinger. Tegninger gemmes kun, mens siden er åben.
 
 Pusterum er et hverdagsværktøj. Det stiller ingen diagnose og giver ingen behandlingsanbefalinger.
 

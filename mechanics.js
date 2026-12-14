@@ -29,11 +29,21 @@
       });
       return key;
     });
-    function toggle(i) {
+    function toggle(i,energy=.67) {
       const key = keys[i];
       const active = key.getAttribute('aria-checked') === 'true';
       key.setAttribute('aria-checked', String(!active));
-      api.feedback(key.classList.contains('mc-rocker') || active ? 'tick' : 'pop',i);
+      const rocker=key.classList.contains('mc-rocker');
+      api.feedback(rocker?'switch':'button',2*(i%4)+Number(!active),energy);
+      // The stop takes a short impulse, followed by a much smaller return.
+      if (!reduced(api) && key.animate) {
+        key.getAnimations().forEach(a=>a.cancel());
+        const travel=energy*(rocker?2.3:3.2);
+        key.animate([
+          {transform:'translateY(0)'},{transform:'translateY('+travel+'px)',offset:.18},
+          {transform:'translateY('+(-travel*.24)+'px)',offset:.58},{transform:'translateY(0)'}
+        ],{duration:rocker?145:185,easing:'ease-out'});
+      }
     }
     function reset() {
       contacts.clear();
@@ -53,13 +63,13 @@
       if (prev >= 0 && !Array.from(contacts.values()).some(c=>c.current===prev)) keys[prev].classList.remove('mc-held');
       if (index >= 0 && !keys[index].classList.contains('mc-held')) {
         keys[index].classList.add('mc-held');
-        toggle(index);
+        toggle(index,touch.energy);
       }
     }
     on(root,'pointerdown', e => {
       if (e.button !== 0) return;
       root.setPointerCapture(e.pointerId);
-      const touch = {...pointer(e),current:-1};
+      const touch = {...pointer(e),current:-1,time:e.timeStamp,energy:.72};
       contacts.set(e.pointerId,touch);
       enter(touch,locate(touch.x,touch.y));
     });
@@ -67,6 +77,8 @@
       const touch = contacts.get(e.pointerId);
       if (!touch) return;
       const dx=e.clientX-touch.x, dy=e.clientY-touch.y;
+      touch.energy=bound(.42+Math.hypot(dx,dy)/Math.max(4,e.timeStamp-touch.time)*.24,.42,1);
+      touch.time=e.timeStamp;
       const samples = Math.min(90,Math.max(1,Math.ceil(Math.hypot(dx,dy)/14)));
       for(let j=1; j<=samples; j++) enter(touch,locate(touch.x+dx*j/samples,touch.y+dy*j/samples));
       Object.assign(touch,pointer(e));
@@ -99,7 +111,7 @@
       scale.append(mark);
       return mark;
     });
-    function draw(silent=false) {
+    function draw(silent=false,velocity=1) {
       const closest = Math.round(pos);
       const nearest = wrap(closest,count);
       // A periodic detent pulls the indicator toward each engraved mark.
@@ -111,7 +123,7 @@
       base.setAttribute('aria-valuenow',String(nearest+1));
       base.setAttribute('aria-valuetext','Trin '+(nearest+1)+' af '+count);
       if (!silent && performance.now()-lastSound>30) {
-        api.feedback('tick',nearest%8);
+        api.feedback('dial',nearest%8,bound(.44+Math.abs(velocity)*.051+(nearest%(count/12)===0 ? .14:0),.38,1));
         lastSound=performance.now();
       }
       active=nearest;
@@ -120,24 +132,33 @@
     function flick(v) {
       halt();
       if (reduced(api)) { pos=Math.round(pos); draw(); return; }
-      let last=performance.now();
+      let last=performance.now(), aim=null;
       const advance=now=>{
-        const dt=bound((now-last)/1000,0,.045);
+        let elapsed=bound((now-last)/1000,0,.05);
         last=now;
-        if (Math.abs(v)>.8 && !document.hidden && !reduced(api)) {
-          pos+=v*dt/step;
-          v=Math.sign(v)*Math.max(0,Math.abs(v)*Math.exp(-1.45*dt)-.95*dt);
-        } else {
-          const aim=Math.round(pos);
-          pos+=(aim-pos)*(1-Math.exp(-26*dt));
-          if (Math.abs(aim-pos)<.006 || document.hidden || reduced(api)) {
-            pos=wrap(aim,count);
-            draw();
-            frame=0;
-            return;
-          }
+        if (document.hidden || reduced(api)) {
+          pos=Math.round(pos);frame=0;draw(true);return;
         }
-        draw();
+        // Fixed-size substeps keep detents equally strong at 60 and 120 Hz.
+        while (elapsed>0) {
+          const dt=Math.min(.005,elapsed);elapsed-=dt;
+          if (aim===null && Math.abs(v)<1.02) {
+            aim=Math.round(pos+v*.025/step);
+          }
+          if (aim===null) {
+            const drag=1.05*v+.061*v*Math.abs(v)+1.2*Math.sign(v);
+            const detent=3.7*Math.sin(full*pos);
+            v-=(drag+detent)*dt;
+          } else {
+            // The spring-loaded pawl makes one soft rebound when it catches.
+            v+=(1540*step*(aim-pos)-49*v)*dt;
+          }
+          pos+=v*dt/step;
+        }
+        if (aim!==null && Math.abs(aim-pos)<.003 && Math.abs(v)<.025) {
+          pos=wrap(aim,count);draw();frame=0;return;
+        }
+        draw(false,v);
         frame=requestAnimationFrame(advance);
       };
       frame=requestAnimationFrame(advance);
@@ -152,6 +173,7 @@
         angle:Math.atan2(y,x), time:e.timeStamp, v:0, moved:false, rolling:Boolean(frame)};
       halt();
       base.setPointerCapture(e.pointerId);
+      api.feedback('grip',active%8,.27);
     });
     on(base,'pointermove',e=>{
       const d=drag;
@@ -168,7 +190,7 @@
       pos+=delta/step;
       d.v=.56*d.v+.44*bound(delta*1000/dt,-13,13);
       Object.assign(d,pointer(e),{angle,time:e.timeStamp});
-      draw();
+      draw(false,d.v);
     });
     function end(e) {
       if (drag?.id!==e.pointerId) return;
@@ -260,6 +282,8 @@
       box(-21,-22,42,44,9,'#17171b','#6c6865');
       box(-18,-19,36,38,7,shell);
       box(-5,-19,10,37,5,'#ff7024');
+      box(-20,-20,40,1.8,.85,'#d7d2ca');
+      for (const x of [-23,21]) box(x,-10,2,20,1,'#ff7b32');
       ctx.rotate(tilt);
       ctx.shadowColor='#000b';ctx.shadowBlur=8;ctx.shadowOffsetY=5;
       const rim=gradient(-19,0,19,0,[[0,'#48484c'],[.06,'#e1dfdc'],[.15,'#737378'],[.5,'#35353a'],[.82,'#56565d'],[.93,'#929296'],[1,'#26262b']]);
@@ -269,6 +293,8 @@
       ctx.fillStyle=rim;ctx.fill('evenodd');
       ctx.shadowColor='transparent';ctx.strokeStyle='#141417';ctx.lineWidth=1.2;ctx.stroke();
       box(-12,10,24,39,7,'#222225','#101014');
+      box(-16,15,1.4,57,.7,'#e1e2e4');
+      box(14,15,1.4,57,.7,'#242426');
       for(let j=0;j<4;j++) box(-8,19+j*7,16,2.4,1.2,j===1?'#ff7b32':'#727277');
       box(-15,-4,30,13,6,gradient(0,-4,0,9,[[0,'#222227'],[.18,'#aaa9aa'],[.61,'#424247'],[1,'#101012']]));
       ctx.shadowColor='#ff5a00';ctx.shadowBlur=9;
@@ -277,7 +303,8 @@
     }
     function draw() {
       if (!w || !h) return;
-      const at=margin+travel*pos;
+      const catchOffset=reduced(api)?0:Math.sin(full*pos*teeth)*.07*pitch;
+      const at=margin+travel*pos-catchOffset;
       const seam=x=>Math.pow(Math.max(0,(x-at)/len),1.25)*span*.34*Math.min(1,(1-pos)*16);
       ctx.fillStyle=lining;ctx.fillRect(0,-span/2,len,span);
       ctx.fillStyle=weave;ctx.fillRect(0,-span/2,len,span);
@@ -315,7 +342,9 @@
           box(-pitch*.38,3*size,pitch*.76,12*size,2*size,'#151518');
           box(-pitch*.36,3*size,pitch*.72,10*size,1.8*size,metal);
           box(-pitch*.23,-3*size,pitch*.46,9*size,1.5*size,metal,'#252526');
-          box(-pitch*.13,-2*size,pitch*.26,1.5*size,.4*size,'#bbbab7');
+          box(-pitch*.13,-2*size,pitch*.26,1.5*size,.4*size,'#cfcdca');
+          box(-pitch*.32,3*size,pitch*.63,1.1*size,.5*size,'#d6d3ce');
+          box(-pitch*.22,10*size,pitch*.43,1.6*size,.6*size,'#363638');
           ctx.restore();
         }
         ctx.restore();
@@ -330,22 +359,30 @@
       pos=bound(value,0,1);
       const after=Math.round(pos*teeth);
       if (!silent && before!==after && performance.now()-lastSound>30) {
-        api.feedback('tick',after%8);lastSound=performance.now();
+        api.feedback('zip',after%8,bound(.4+Math.abs(after-before)*.13+(after===0||after===teeth ? .18:0),.4,1));lastSound=performance.now();
       }
       draw();
     }
-    function seek(value) {
+    function seek(value,throwSpeed=0) {
       cancelAnimationFrame(frame);
       const target=bound(value,0,1);
       if (reduced(api)) {tilt=0;set(target);return;}
       const start=performance.now(),from=pos,initial=tilt;
-      const duration=150+Math.abs(target-from)*370;
+      const distance=target-from;
+      const duration=95+Math.abs(distance)*460;
+      // The hinged pull tab trails the slide, then swings back under gravity.
       function update(time) {
-        const progress=bound((time-start)/duration,0,1);
-        const remain=(1-progress)**3;
-        tilt=initial*remain;
-        set(target+(from-target)*remain);
-        if(progress<1) frame=requestAnimationFrame(update);
+        if (document.hidden || reduced(api)) {tilt=0;set(target,true);return;}
+        const t=Math.max(0,time-start);
+        const progress=bound(t/duration,0,1);
+        const rest=t*.001;
+        tilt=bound((initial*Math.cos(23*rest)-throwSpeed*.085*Math.sin(23*rest))*Math.exp(-10*rest)
+          -Math.sign(distance)*Math.min(.25,Math.abs(distance))*Math.sin(progress*Math.PI),-.29,.29);
+        if (progress===1 && (t>430 || Math.abs(initial)+Math.abs(throwSpeed)<.008)) {
+          tilt=0;set(target);frame=0;return;
+        }
+        set(from+distance*(1-(1-progress)**3));
+        frame=requestAnimationFrame(update);
       }
       frame=requestAnimationFrame(update);
     }
@@ -359,25 +396,30 @@
       canvas.setPointerCapture(e.pointerId);
       const start=axis(e);
       const hit=Math.abs(start-(margin+pos*travel))<Math.max(28*size,25);
-      active={id:e.pointerId,start,prev:start,hit,origin:pos,moved:false};
+      active={id:e.pointerId,start,prev:start,hit,origin:pos,moved:false,v:0,time:e.timeStamp};
+      api.feedback('grip',3,.37);
     });
     on(canvas,'pointermove',e=>{
       if(e.pointerId!==active?.id) return;
       const p=axis(e),delta=p-active.start;
       if(!active.moved && Math.abs(delta)<2.5) return;
       active.moved=true;
-      tilt=reduced(api)?0:bound(tilt*.62-(p-active.prev)*.018,-.22,.22);
+      const dt=Math.max(e.timeStamp-active.time,4);
+      active.time=e.timeStamp;
+      active.v=bound(active.v*.55+.45*(p-active.prev)*1000/dt/travel,-5,5);
+      tilt=reduced(api)?0:bound(tilt*.54-active.v*.105,-.30,.30);
       active.prev=p;
       set(active.hit?active.origin+delta/travel:(p-margin)/travel);
     });
     function release(e) {
       if (e.pointerId!==active?.id) return;
-      let target=Math.round(pos*teeth)/teeth;
+      const releaseSpeed=e.type==='pointerup' && e.timeStamp-active.time<85 && !reduced(api)?active.v:0;
+      let target=Math.round(pos*teeth+bound(releaseSpeed*.87,-3,3))/teeth;
       if (!active.moved && e.type==='pointerup') {
         target=active.hit?(pos>.5?0:1):Math.round((active.start-margin)/pitch)/teeth;
       }
       active=null;
-      seek(target);
+      seek(target,releaseSpeed);
     }
     for (const type of ['pointerup','lostpointercapture','pointercancel']) on(canvas,type,release);
     on(canvas,'keydown',e=>{

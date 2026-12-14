@@ -32,8 +32,10 @@ button.pt-spinner:active,.pt-dragging,.pt-dragging button.pt-bead{cursor:grabbin
   overflow:visible;
   display:block;
   pointer-events:none;
-  filter:drop-shadow(0 3px 3px #000000b0) drop-shadow(2px 11px 9px #00000090);
+  filter:drop-shadow(0 3px 3px #000b) drop-shadow(2px 11px 9px #0009);
+  transition:transform .19s cubic-bezier(.16,1.43,.34,1);
 }
+button.pt-spinner:active svg{transform:translateY(2px) scale(.989)}
 .pt-spinner .pt-weight circle:nth-of-type(5),.pt-spinner .pt-glow{
   filter:drop-shadow(0 0 5px #ff5b00ae);
 }
@@ -56,9 +58,15 @@ button.pt-spinner:active,.pt-dragging,.pt-dragging button.pt-bead{cursor:grabbin
   inset:clamp(16px,3.8%,27px) clamp(18px,4.2%,30px);
   content:"";
   border-radius:clamp(10px,2.4vw,20px);
-  background:linear-gradient(130deg,#0f0f11,#18181b 75%);
+  background:repeating-linear-gradient(3deg,#ffffff03 0 1px,transparent 1px 3px),
+    linear-gradient(130deg,#101013 8%,#222226 48%,#101013 98%);
   box-shadow:inset 2px 5px 5px #00000090,inset 0 3px 2px #00000090,
     inset 0 0 20px #00000060,0 3px 3px #ffffff29;
+}
+.pt-abacus::after{
+  position:absolute;inset:5px;pointer-events:none;content:"";
+  border-radius:clamp(20px,5vw,39px);border:1px solid #131316;
+  box-shadow:inset 0 1px 1px #ffffff18,0 1px 1px #ffffff17;
 }
 .pt-rod{position:relative;cursor:pointer}
 .pt-rod::before{
@@ -70,7 +78,7 @@ button.pt-spinner:active,.pt-dragging,.pt-dragging button.pt-bead{cursor:grabbin
   height:12%;
   background:
     linear-gradient(90deg,#09090ba8,transparent 3% 97%,#09090ba8),
-    linear-gradient(#67676f,#afafb4 24%,#64646d 60%,#303037 94%,#4e4e53);
+    linear-gradient(#656568,#e4ddd5 17%,#858589 37%,#444449 58%,#232326 74%,#656264 94%,#343432);
   box-shadow:0 6px 6px #00000080;
 }
 .pt-rod:nth-child(1){--pt-a:#ffe1a5;--pt-b:#ff982e;--pt-c:#ff6400;--pt-d:#ba3503}
@@ -92,7 +100,7 @@ button.pt-spinner:active,.pt-dragging,.pt-dragging button.pt-bead{cursor:grabbin
   border:0;
   box-shadow:none;
   transform:none;
-  transition:left .22s cubic-bezier(.15,.83,.3,1);
+  left:0;
 }
 .pt-rod button.pt-bead::before{
   position:absolute;
@@ -104,13 +112,23 @@ button.pt-spinner:active,.pt-dragging,.pt-dragging button.pt-bead{cursor:grabbin
   height:min(89%,calc(var(--diameter)*1.45));
   border-radius:46% / 49%;
   background:
-    radial-gradient(ellipse at 32% 18%,#ffffff9e 0%,transparent 18%),
+    linear-gradient(90deg,#1c09004d,#fff0 11%,#fff3 17%,transparent 24% 76%,#641a001f 84%,#ffb55454 94%,#14070148),
+    radial-gradient(ellipse at 32% 18%,#ffffffab 0%,transparent 18%),
     radial-gradient(ellipse 75% 82% at 32% 21%,var(--pt-a),var(--pt-b) 50%,var(--pt-c) 79%,var(--pt-d) 96%,var(--pt-c));
   box-shadow:inset 1px 2px 2px #fff3cabe,inset -2px -2px 3px #6319005e,
     inset -1px -5px 5px #ff85317f,1px 2px 1px #00000060,1px 6px 6px #00000080,0 0 11px #ff5b004a,0 0 26px #ff5c0027;
 }
-.pt-rod button.pt-bead:active::before{filter:brightness(1.13) drop-shadow(0 0 6px #ff7327)}
-.pt-abacus .pt-dragging button.pt-bead,.pt-still .pt-rod button.pt-bead{transition:none}
+.pt-rod button.pt-bead::after{
+  content:"";position:absolute;inset:50% 40% auto;transform:translateY(-50%);
+  height:min(89%,calc(var(--diameter)*1.45));border-radius:38% / 9%;
+  background:linear-gradient(#25252a,#d9cbc3 10%,#76767a 16%,#303035 22%,#151518 55%,#404046 80%,#737071 91%,#151518);
+  box-shadow:1px 0 #ffc77d90,-1px 0 #5010007d;
+}
+.pt-rod button.pt-bead.pt-contact::before{filter:brightness(1.13) drop-shadow(0 0 6px #ff7327)}
+.pt-rod button.pt-bead:focus-visible{outline:2px solid #ffbd89;outline-offset:1px;z-index:1}
+.pt-spinner.pt-still svg{transition:none}
+.pt-spinner.pt-still:active svg{transform:none}
 @media (prefers-reduced-motion:reduce){
-  .pt-rod button.pt-bead{transition:none}
+  button.pt-spinner svg{transition:none}
+  button.pt-spinner:active svg{transform:none}
 }

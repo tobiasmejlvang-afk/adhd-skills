@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101014">
-<meta name="description" content="En pause til hænder og hoved. Prøv 12 fingerlege, fokus, tanker, rutiner, lyde og vejrtrækning i dit eget tempo.">
+<meta name="description" content="En pause til hænder og hoved. Prøv 12 fingerlege, fokus, tanker, rutiner, lyde, idéudvikling og selvrefleksion i dit eget tempo.">
 <title>Pusterum · Fingerleg</title>
 <link rel="icon" href="puls.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
@@ -18,6 +18,9 @@
 <link rel="stylesheet" href="mechanics.css">
 <link rel="stylesheet" href="flow.css">
 <link rel="stylesheet" href="surface.css">
+<link rel="stylesheet" href="screening.css">
+<link rel="stylesheet" href="ideas.css">
+<link rel="stylesheet" href="forge.css">
 </head>
 <body>
 <div class="land" aria-hidden="true"></div>
@@ -29,8 +32,11 @@
    <a href="#focus"><i data-i="timer"></i>Fokus<span id="clock-mini" hidden></span></a>
    <a href="#notes"><i data-i="notebook-pen"></i>Tanker</a>
    <a href="#daily"><i data-i="list-checks"></i>Hverdag</a>
-   <a href="#sounds"><i data-i="audio-lines"></i>Lyde<span id="sound-dot" hidden aria-label="Afspiller"></span></a>
-   <a href="#breath"><i data-i="wind"></i><span class="long-label">Åndedræt</span><span class="short-label">Åndedræt</span></a>
+   <a href="#ideas"><i data-i="bot"></i>Idérum</a>
+   <a class="extended" href="#sounds"><i data-i="audio-lines"></i>Lyde<span id="sound-dot" hidden aria-label="Afspiller"></span></a>
+   <a class="extended" href="#breath"><i data-i="wind"></i><span class="long-label">Åndedræt</span><span class="short-label">Åndedræt</span></a>
+   <a class="extended" href="#screening"><i data-i="reflect"></i>Har jeg ADHD?</a>
+   <a href="#more" role="button" aria-haspopup="dialog" id="more"><i data-i="more"></i>Mere</a>
   </nav>
   <div class="tools">
    <button id="full" aria-label="Fuld skærm" title="Fuld skærm"><i data-i="maximize"></i></button>
@@ -70,7 +76,15 @@
  <p id="b-time">1 minut</p>
  </div>
 </section>
+<section id="ideas" hidden></section>
+<section id="screening" hidden></section>
 </main>
+<dialog id="extras" class="panel toy-dialog" aria-labelledby="moretitle">
+ <div class="dialogtitle"><h2 id="moretitle">Flere værktøjer</h2><button aria-label="Luk" data-close><i data-i="x"></i></button></div>
+ <a href="#screening"><i data-i="reflect"></i><div>Har jeg ADHD?<small>Selvrefleksion og forberedelse til lægen</small></div><i data-i="chevron-right"></i></a>
+ <a href="#sounds"><i data-i="audio-lines"></i><div>Lyde<small>Regn, skov, bølger og brun støj</small></div><i data-i="chevron-right"></i></a>
+ <a href="#breath"><i data-i="wind"></i><div>Åndedræt<small>Et minut i dit eget tempo</small></div><i data-i="chevron-right"></i></a>
+</dialog>
 <dialog id="library" class="panel toy-dialog" aria-labelledby="libtitle">
  <div class="dialogtitle"><h2 id="libtitle">Alle fingerlege</h2><button aria-label="Luk oversigt" data-close><i data-i="x"></i></button></div>
  <p class="hint">Vælg en leg. Stjernen giver den en plads forrest.</p>
@@ -86,14 +100,31 @@
 <dialog id="prefs" class="panel" aria-labelledby="pref-title">
  <div class="dialogtitle"><h2 id="pref-title">Indstillinger</h2><button aria-label="Luk indstillinger" id="close"><i data-i="x"></i></button></div>
  <div id="switches"></div>
+ <div id="haptic" class="pick-palette"><h3>Vibrationspuls</h3><div class="choices"><button data-pulse="0">Kort</button><button data-pulse="1">Normal</button><button data-pulse="2">Lang</button></div>
+ <p class="hint">Slå vibration til for at mærke forskellen på en enhed med vibrationsmotor.</p></div>
  <label class="volume" for="glow">Lys i boblerne<input type="range" min="22" max="100" value="100" id="glow"></label>
  <label class="volume" for="level">Lydstyrke for effekter<input type="range" min="1" max="100" value="45" id="level"></label>
  <div class="pick-palette"><h3>Boblernes farver</h3><div class="choices"><button data-color="spring">Neon</button><button data-color="ocean">Rav</button><button data-color="sand">Ild</button></div></div>
  <p class="hint" id="buzz-warning" hidden>Vibration er ikke tilgængelig i denne browser.</p>
- <p class="hint">Dine tanker, rutiner, timer og valg gemmes kun i denne browser. Du kan bruge værktøjerne med touch, mus og tastatur. Brug piletasterne på boblepladen og mellemrum til at trykke.</p>
- <button id="erase">Ryd lokale data</button><div id="confirm" hidden><p>Vil du slette alle tanker, rutiner og tidsplaner samt nulstille timer, favoritter og indstillinger i denne browser?</p><button id="cancel">Annuller</button><button id="erase-yes">Ja, slet</button></div>
+ <p class="hint">Dine tanker, rutiner, gemte idéer, timer og valg gemmes kun i denne browser. Du kan bruge værktøjerne med touch, mus og tastatur. Brug piletasterne på boblepladen og mellemrum til at trykke.</p>
+ <button id="erase">Ryd lokale data</button><div id="confirm" hidden><p>Vil du slette alle tanker, gemte idéer, lokale AI-modeller, rutiner og tidsplaner samt nulstille timer, favoritter og indstillinger i denne browser?</p><button id="cancel">Annuller</button><button id="erase-yes">Ja, slet</button></div>
 </dialog>
 <div id="toast" role="status" aria-live="polite"></div>
+<script>
+// A previous service worker can return older scripts alongside this HTML.
+// Only reload the untouched first view, never an edited form.
+if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+  let touched=false;
+  for (const name of ['keydown','pointerdown','input']) addEventListener(name,()=>{touched=true},{once:true});
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+    if(touched||document.documentElement.dataset.build==='4')return;
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{
+      if(!touched&&document.documentElement.dataset.build!=='4')location.reload();
+    },{once:true});
+    else location.reload();
+  },{once:true});
+}
+</script>
 <script src="icons.js"></script>
 <script src="plan.js"></script>
 <script src="sounds.js"></script>
@@ -104,5 +135,9 @@
 <script src="lava.js"></script>
 <script src="library.js"></script>
 <script src="play.js"></script>
+<script src="touchfx.js"></script>
+<script src="engine.js"></script>
+<script src="ideas.js"></script>
+<script src="screening.js"></script>
 <script src="app.js"></script>
 </body></html>

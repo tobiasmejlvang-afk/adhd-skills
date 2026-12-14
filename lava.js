@@ -37,7 +37,7 @@
    c.className='stone-ground';c.tabIndex=0;c.setAttribute('role','application');
    c.setAttribute('aria-label','Lavasten. Brug piletasterne og mellemrum til at varme stenene.');
    host.append(c);
-   let w=0,h=0,stones=[],raf=0,prev=0;
+   let w=0,h=0,stones=[],embers=[],raf=0,prev=0;
    const hold=new Map(),cursor={x:.5,y:.5};
    function resize(){
      const d=Math.min(devicePixelRatio,2);
@@ -61,7 +61,7 @@
        if(f>.8&&s.heat<.35)fresh=true;
        s.heat=Math.min(1,Math.max(f,s.heat));
      }
-     if(fresh)api.feedback('tick');
+     if(fresh)api.feedback('lava',Math.max(0,Math.min(7,Math.floor(x/w*8))),Math.min(1,radius*.55));
    }
    function request(){if(!raf)raf=requestAnimationFrame(draw)}
    function draw(now){
@@ -82,7 +82,7 @@
      const decay=[.31,.91,0][api.variant];
      for(const s of stones){
        const {x,y,path,angle,unit,tone,heat:t}=s;
-       const scale=.973-.116*t;
+       const scale=.973-.116*t+(api.reduced()?0:.013*t*Math.sin(now*.004+x));
        ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
        const h=unit*.53;
        const g=ctx.createLinearGradient(-h*angle,-h,h*angle,h);
@@ -102,6 +102,15 @@
          s.touched=true;s.heat=Math.max(0,s.heat-dt*decay);running=true;
        }
      }
+     if(api.reduced())embers=[];
+     for(const e of embers){
+       e.vy+=dt*50;e.y+=e.vy*dt;e.x+=e.vx*dt;e.life-=dt;
+       if(e.life<=0)continue;
+       ctx.globalAlpha=Math.min(1,e.life*2);
+       ctx.beginPath();ctx.arc(e.x,e.y,e.r,0,7);ctx.fillStyle='#ffc162';ctx.shadowColor='#ff6c00';ctx.shadowBlur=6;ctx.fill();
+       ctx.globalAlpha=1;ctx.shadowBlur=0;running=true;
+     }
+     embers=embers.filter(e=>e.life>0);
      if(c.matches(':focus-visible')){
        ctx.beginPath();ctx.arc(w*cursor.x,h*cursor.y,13,0,7);ctx.lineWidth=2;ctx.strokeStyle='#fff7e2';ctx.stroke();
      }
@@ -114,6 +123,9 @@
      if(p){
        const n=Math.min(40,Math.ceil(Math.hypot((x-p.x)*w,(y-p.y)*h)/16));
        for(let i=0;i<n;i++)heat((p.x+(x-p.x)*i/n)*w,(p.y+(y-p.y)*i/n)*h,1);
+     }
+     if(!api.reduced()&&embers.length<30&&(down||Math.random()>.45))for(let k=0;k<(down?6:1);k++){
+       embers.push({x:x*w,y:y*h,vx:(Math.random()-.5)*68,vy:-40-Math.random()*53,r:.7+Math.random()*1.25,life:.27+Math.random()*.54});
      }
      hold.set(e.pointerId,{x,y,start:p&&Math.abs(x-p.x)+Math.abs(y-p.y)<.008?p.start:performance.now()});
      heat(x*w,y*h,1.1);for(const s of stones)s.touched=true;request();
@@ -134,6 +146,6 @@
    };
    c.onkeyup=e=>{if(e.key===' '||e.key==='Enter')hold.delete(-1)};
    const observer=new ResizeObserver(resize);observer.observe(c);resize();
-   return {reset(){hold.clear();stones.forEach(s=>s.heat=0);request()},destroy(){observer.disconnect();cancelAnimationFrame(raf);hold.clear()}};
+   return {reset(){embers=[];hold.clear();stones.forEach(s=>s.heat=0);request()},destroy(){observer.disconnect();cancelAnimationFrame(raf);hold.clear()}};
  };
 })();

@@ -42,7 +42,11 @@ window.initPlay=api=>{
    const setPressed=(i,value)=>{
      if(!buttons[i])return;
      if(value)popped.add(i);else popped.delete(i);
-     buttons[i].setAttribute('aria-pressed',String(value));
+     const b=buttons[i];b.setAttribute('aria-pressed',String(value));
+     if(!api.reduced()){
+       b.getAnimations().forEach(a=>a.cancel());
+       b.animate([{transform:'scale(1)'},{transform:value?'scale(.89) translateY(3%)':'scale(1.075) translateY(-2%)',offset:.27},{transform:value?'scale(1.018)':'scale(.98)',offset:.62},{transform:'scale(1)'}],{duration:value?195:275,easing:'ease-out'});
+     }
    };
    const timed=(i,delay,run)=>{
      clearTimeout(pending.get(i));pending.set(i,setTimeout(()=>{pending.delete(i);run()},delay));
@@ -59,7 +63,7 @@ window.initPlay=api=>{
        b.style.setProperty('--mid',c);b.style.setProperty('--hi','color-mix(in srgb,'+c+' 74%,#ffe4ac)');b.style.setProperty('--lo','color-mix(in srgb,'+c+' 64%,#9f2004)');
      });
    }
-   function press(i){
+   function press(i,strength=.67){
      if(!buttons[i])return;
      if(!variant)setPressed(i,!popped.has(i));
      else{
@@ -72,13 +76,13 @@ window.initPlay=api=>{
          }
        }
      }
-     api.feedback(popped.has(i)?'pop':'up',i%cols);
+     api.feedback(popped.has(i)?'pop':'up',i%cols,strength);
    }
    function aim(i){
      buttons[focus].tabIndex=-1;focus=i;buttons[i].tabIndex=0;
    }
    for(let i=0;i<cols*rows;i++){
-     const b=document.createElement('button');b.className='bub';
+     const b=document.createElement('button');b.className='bub';b.style.setProperty('--tilt',((i*137)%360)+'deg');
      b.setAttribute('aria-label','Boble '+(i+1));b.setAttribute('aria-pressed',String(popped.has(i)));b.tabIndex=i? -1:0;
      b.onclick=e=>{if(e.detail===0)press(i)};
      b.onkeydown=e=>{
@@ -95,7 +99,7 @@ window.initPlay=api=>{
      const n=Math.max(1,Math.min(70,Math.ceil(Math.hypot(dx,dy)/13)));
      for(let k=1;k<=n;k++){
        const t=document.elementFromPoint(p.x+k*dx/n,p.y+k*dy/n),i=buttons.indexOf(t);
-       if(i!==-1&&i!==p.last){p.last=i;aim(i);press(i)}
+       if(i!==-1&&i!==p.last){p.last=i;aim(i);press(i,Math.min(1,.38+(e.pressure||.38)*.7+Math.hypot(dx,dy)/128))}
      }
      p.x=e.clientX;p.y=e.clientY;
    }
@@ -116,15 +120,25 @@ window.initPlay=api=>{
      const now=performance.now();raf=0;
      ctx.clearRect(0,0,width,height);
      if(water){
-       const g=ctx.createLinearGradient(0,0,width,height);g.addColorStop(0,'#221d26');g.addColorStop(.5,'#431f1a');g.addColorStop(1,'#1a141c');
+       const g=ctx.createRadialGradient(width*.56,height*.3,3,width*.44,height*.56,width*.76);g.addColorStop(0,'#674234');g.addColorStop(.28,'#432921');g.addColorStop(.67,'#201e25');g.addColorStop(1,'#101115');
        ctx.fillStyle=g;ctx.fillRect(0,0,width,height);
        paths=paths.filter(p=>now-p.t<2150||api.reduced()).slice(-40);
        for(const p of paths){
-         const t=api.reduced()?.33:Math.min(1,(now-p.t)/2150);
+         const age=Math.max(0,(now-p.t)/2150);
+         const t=api.reduced()?.33:Math.min(1,1-Math.pow(Math.max(0,1-age),1.6));
+         if(t<.25&&!api.reduced()){
+           const progress=t/.25,dx=p.x*width,dy=p.y*height-28*Math.sin(progress*Math.PI);
+           ctx.beginPath();ctx.ellipse(dx,p.y*height,11*progress,4*progress,0,0,7);ctx.fillStyle='#160b0880';ctx.fill();
+           const bead=ctx.createRadialGradient(dx-2,dy-3,0,dx,dy,8);
+           bead.addColorStop(0,'#fff5da');bead.addColorStop(.28,'#ffb554');bead.addColorStop(.82,'#a4350c');bead.addColorStop(1,'#ffbf6a55');
+           ctx.beginPath();ctx.arc(dx,dy,7-4*progress,0,7);ctx.fillStyle=bead;ctx.fill();
+         }
          for(let j=0;j<[4,2,6][variant];j++){
            const r=t*Math.min(width,height)*[.58,.36,.91][variant]-j*[13,7,23][variant];if(r<1)continue;
+           ctx.beginPath();ctx.arc(p.x*width,p.y*height+2,r,0,7);ctx.lineWidth=7;ctx.strokeStyle='rgba(6,5,8,'+.5*(1-t)+')';ctx.stroke();
            ctx.beginPath();ctx.arc(p.x*width,p.y*height,r,0,7);ctx.lineWidth=[6,3,13][variant];ctx.strokeStyle='rgba(255,96,9,'+(.23*(1-t))+')';ctx.stroke();
-           ctx.beginPath();ctx.arc(p.x*width,p.y*height,r+2,0,7);ctx.lineWidth=2.3;ctx.strokeStyle='rgba(255,156,62,'+(.92*(1-t))+')';ctx.stroke();
+           ctx.beginPath();ctx.arc(p.x*width,p.y*height,r+2,0,7);ctx.lineWidth=2.3;ctx.strokeStyle='rgba(255,156,62,'+(.86*(1-t))+')';ctx.stroke();
+           ctx.beginPath();ctx.arc(p.x*width,p.y*height,r+2,.98*Math.PI,1.53*Math.PI);ctx.lineWidth=1.6;ctx.strokeStyle='rgba(255,240,201,'+(.86*(1-t))+')';ctx.stroke();
          }
        }
        if(paths.length&&!api.reduced())raf=requestAnimationFrame(paint);
@@ -170,7 +184,10 @@ window.initPlay=api=>{
        if(path.ps.length>3000)path.ps=path.ps.filter((p,i)=>!(i%2));
        path.ps.push(pt);
      }
-     if(first)api.feedback(water?'up':'tick');request();
+     const rate=Math.max(0,Math.min(7,Math.floor(pt.x*8)));
+     if(water)api.feedback(first?'drop':'ripple',rate,first?.82:.35);
+     else api.feedback('pencil',rate,first?.52:.25);
+     request();
    }
    function pointer(e,first){
      const r=c.getBoundingClientRect();const pt={x:(e.clientX-r.left-c.clientLeft)/width,y:(e.clientY-r.top-c.clientTop)/height};
@@ -195,7 +212,7 @@ window.initPlay=api=>{
    return {undo(){paths.pop();points.clear();cursor.down=false;request()},reset(){paths=[];points.clear();cursor.down=false;request()},destroy(){if(!water)canvasStates[type]=paths;cancelAnimationFrame(raf);observer.disconnect()}};
  }
  function mount(){
-   toy?.destroy();host.replaceChildren();
+   if(toy)api.stopFeedback();toy?.destroy();host.replaceChildren();
    const selected=library.item,kind=library.current,variant=library.variant;
    document.querySelector('#toy-heading span').textContent=selected[1];guide.textContent=selected[2];
    host.dataset.kind=kind;
@@ -211,8 +228,8 @@ window.initPlay=api=>{
    if(kind==='pop'&&variant)guide.textContent=variant===1?'Stryg over boblerne. De hopper selv op.':'Tryk på en boble, og send en bølge gennem pladen.';
  }
  const undo=document.createElement('button');undo.id='undo-line';undo.title='Fortryd sidste streg';undo.setAttribute('aria-label',undo.title);undo.innerHTML=api.icon('undo-2',19);undo.onclick=()=>toy?.undo?.();document.querySelector('.action-row').prepend(undo);
- document.querySelector('#reset').onclick=()=>{toy.reset();api.feedback('tap')};
+ document.querySelector('#reset').onclick=()=>{api.stopFeedback();toy.reset();api.feedback('tap')};
  portrait.addEventListener('change',()=>{if(active&&library.current==='pop')mount()});
- return {enter(){active=true;mount()},leave(){active=false;toy?.destroy();toy=null;host.replaceChildren()},paint(){toy?.paint?.()}};
+ return {enter(){active=true;mount()},leave(){active=false;api.stopFeedback();toy?.destroy();toy=null;host.replaceChildren()},paint(){toy?.paint?.()}};
 };
 })();

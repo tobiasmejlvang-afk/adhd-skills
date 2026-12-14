@@ -1,0 +1,66 @@
+#ideas>.ix{width:min(100%,670px);margin:clamp(16px,3vh,32px) auto 0;padding:clamp(15px,3.8vw,28px)}
+#ideas .ix{--peach:#ffb779;overflow-wrap:anywhere;line-height:1.45}
+#ideas .ix-head,#ideas .ix-run,#ideas .ix-links,.ix-entry{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#ideas .ix-head{padding-bottom:17px;border-bottom:1px solid #fff2}
+#ideas .ix-head h2{line-height:1.1;font-weight:900;font-size:1.45rem}
+#ideas .ix-head>div:nth-child(2){flex:1}
+#ideas .ix-bot{flex:none;position:relative;width:65px;height:53px;padding:7px 6px;border-radius:22px 22px 17px 17px/23px 23px 17px 17px;background:linear-gradient(139deg,#fff1d2,#857f7b 27%,#484546 50%,#262429 79%,#ffaa62);box-shadow:0 6px 6px #0008,inset 0 1px 2px #fff8,0 0 9px #ff5a0026}
+.ix-bot:before{content:'';position:absolute;inset:30% -4px 24%;border-radius:8px;background:linear-gradient(#ffb552,#ee570c 50%,#7b2c04)}
+.ix-bot div{position:relative;background:radial-gradient(ellipse at 70% 8%,#373638,#151312 60%);height:100%;border-radius:17px 17px 14px 14px;box-shadow:0 0 0 1px #ff9a54,inset 0 4px 6px black,inset 0 -2px 3px #ffad582f;display:flex;align-items:center;justify-content:space-evenly}
+.ix-bot i{height:15px;width:7px;border-radius:10px;background:#ffeaaa;box-shadow:inset 0 -2px 2px #ff912e,0 0 4px #ff6715,0 0 10px #ff6715}
+.ix-bot.ix-thinking i{animation:ix-ponder 1.8s infinite ease-in-out}
+@keyframes ix-ponder{0%,100%{transform:translateX(-1px)}48%,60%{transform:translateX(3px)}85%{transform:scaleY(1)}88%{transform:scaleY(.13)}93%{transform:scaleY(1)}}
+.ix button{min-height:44px;font-weight:790;color:var(--peach);border-radius:22px;touch-action:manipulation}
+.ix #idea-model{min-height:35px;font-size:.95rem;display:block;text-align:left;margin-bottom:-6px}
+.ix .ix-btn,.ix .ix-choice,.ix #idea-modes button{box-shadow:var(--rise);background:var(--graphite);color:var(--ink);padding:10px 16px}
+.ix button.primary{padding:10px 20px;color:#190e08}
+.ix button:disabled{opacity:.52;cursor:default}
+.ix button:enabled:hover{filter:brightness(1.13)}
+.ix .ix-btn:active,.ix #idea-modes [aria-pressed=true]{background:linear-gradient(135deg,#251d18,#422718);color:#ffc49a;box-shadow:var(--recess),0 0 0 1.4px #ff8e4a}
+#idea-log{max-height:min(350px,38dvh);overflow:auto;padding-right:6px;scrollbar-width:thin;margin:16px 0}
+#idea-log .ix-empty{color:#d8d2cf}
+.ix-msg{width:fit-content;max-width:95%;border-radius:19px;padding:12px 17px;margin-top:12px;background:#141417;box-shadow:var(--recess)}
+.ix-msg:first-child{margin-top:0}
+.ix-msg.ix-user{margin-left:auto;background:#462817;box-shadow:inset 0 1px 2px #ffb06466}
+.ix-msg.ix-card{background:#242327;box-shadow:inset 0 0 0 1px #b5aaa580}
+.ix-msg b{font-size:.87rem;font-weight:760;color:#ffb881}
+.ix-msg p{white-space:pre-wrap;user-select:text;line-height:1.55;margin-top:4px}
+#idea-modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:12px 0}
+.ix #idea-modes button{padding:8px 4px;font-size:.95rem}
+.ix textarea{display:block;width:100%;font:600 1.05rem/1.5 Nunito,sans-serif;resize:vertical;min-height:80px;padding:14px 16px;background:#101012;border-radius:16px;box-shadow:var(--recess);color:var(--ink);border:1px solid #877f7a;scroll-margin-block:14px calc(18px + var(--nav))}
+.ix textarea:focus{border-color:#ff8a28;box-shadow:0 0 8px #fa62134a;outline:1px solid #ff8a28}
+.ix textarea::placeholder{color:#c1bdbb}
+.ix-run{margin-top:12px}
+#idea-state{color:var(--peach);margin:13px 0 0;text-align:center}
+#idea-state:empty{display:none}
+#idea-meter progress{width:100%;margin-top:16px}
+.ix-links{margin:18px 0 10px;border-top:1px solid #fff2;padding-top:5px}
+.ix-links button{padding:4px 8px}
+.ix .ix-fine{color:#c4c0bf;font-size:.9rem}
+#ideas dialog{width:min(92vw,490px)}
+#ideas dialog p{color:#d6d3d2;line-height:1.55;margin:9px 0 15px}
+#ideas dialog .ix-choice{width:100%;display:grid;gap:5px;text-align:left;margin-bottom:12px;font-weight:600}
+.ix-choice strong{color:var(--peach)}
+#idea-remove{display:block;margin-top:10px}
+.ix-entry{border-bottom:1px solid #fff2;padding:8px 0}
+.ix-entry button:first-child{text-align:left;color:#fff;flex:1}
+.ix-entry button:last-child{padding:4px 12px}
+@media(max-width:600px){
+ #idea-modes{grid-template-columns:1fr 1fr}
+ .ix .ix-btn,.ix button.primary{padding:8px 12px;font-size:.95rem}
+ .ix-links button{font-size:.92rem;padding:4px}
+ #ideas .ix-head,#ideas .ix-run,#ideas .ix-links{gap:7px}
+ #ideas .ix-bot{transform:scale(.88)}
+ #ideas .intro{max-width:26em}
+ #ideas .ix-head h2{font-size:1.3rem}
+ #idea-log{margin:11px 0}
+ #ideas .ix-run button{flex:1}
+}
+@media(max-width:370px){#ideas .ix-head{gap:4px}#ideas .ix-head button{font-size:.83rem}#ideas .ix-bot{width:56px;height:45px}#ideas .ix-links button{font-size:.85rem}}
+
+.ix-export{margin-top:12px}
+.ix-export summary{cursor:pointer;color:#ffbe8e;font-size:.95rem;line-height:2.6}
+.ix-export p{color:#d6d3d2;font-size:.94rem;margin-bottom:8px}
+.ix-export #idea-copy{margin:12px 10px 0 0}
+#ideas #idea-text[readonly]{opacity:.64}
+@media(max-width:600px){#ideas .ix-head{padding-bottom:10px}#ideas .intro{font-size:.96rem}#ideas>.ix{margin-top:14px}#ideas .ix-empty{font-size:.96rem}#idea-text{height:86px}#idea-log{max-height:34dvh}}

@@ -502,6 +502,12 @@
     renderActions();
     updateClock();
     return {
+      captureIdea(text) {
+        if(!text.trim())return;
+        makeTask(text.trim().slice(0,200));
+        saveItems();
+        api.toast(volatile?'Gemt i Tanker i denne fane.':'Gemt i Tanker.');
+      },
       enter(page) { if (page === 'focus') updateClock();if(page==='notes'&&priority&&priorityDate!==today())renderList(); },
       leave() {}
     };

@@ -184,8 +184,8 @@
           s.waves[i]=2*amplitude*sin(k*pos)/(k*k*pos*(1-pos));
         }
         s.t=0;
-        if(api.prefs.sound&&api.pluck)api.pluck(s.i);
-        else api.feedback('tick',s.i);
+        const force=clamp(.24+abs(amplitude)/step*1.52,.25,1);
+        api.pluck(s.i,force);
       }
       function start(p){hold(p,at(p.x))}
       function move(p){
@@ -261,10 +261,13 @@
             tex:sparks[j%19===0?3:j%5===0?4:Math.floor(3*rnd())],weight:.65+.7*rnd()};
         });
       }
-      function start(p){age=0;p.travel=0;api.feedback('tick',Math.floor(7*p.x/w))}
+      function start(p){age=0;p.travel=0;api.feedback('sand',Math.floor(7*p.x/w),.55)}
       function move(p,dx,dy){
         p.travel+=hypot(dx,dy);
-        if(p.travel>scale*.25){api.feedback('tick',Math.floor(7*p.y/h));p.travel=0}
+        if(p.travel>scale*.058){
+          api.feedback('sand',Math.floor(7*p.y/h),clamp(.31+hypot(dx,dy)/scale*8,.31,1));
+          p.travel=0;
+        }
       }
       function end(p,silent){
         if(!silent)pulses.push({x:p.x,y:p.y,t:.15});
@@ -353,7 +356,7 @@
         p.grip={x,y,dx:0,dy:0,tx:0,ty:0,vx:0,vy:0,held:true,
           pressure:api.reduced()?.09:.02,velocity:api.reduced()?0:2.9};
         p.travel=0;grips.push(p.grip);grips=grips.slice(-14);
-        api.feedback('pop',Math.floor(p.x/w*7));
+        api.feedback('gel',Math.floor(p.x/w*7),[.58,.81,.7][variant]);
       }
       function move(p,dx,dy){
         const a=p.grip;
@@ -361,10 +364,15 @@
         a.tx=softness*clamp((p.x-p.x0)/rx,-.78,.78);
         a.ty=softness*clamp((p.y-p.y0)/ry,-.65,.65);
         p.travel+=hypot(dx,dy);
-        if(p.travel>ry*.55){p.travel=0;api.feedback('tick',Math.floor(p.y/h*7))}
+        if(p.travel>ry*.16){
+          p.travel=0;
+          api.feedback('knead',Math.floor(p.y/h*7),clamp(.18+hypot(a.tx,a.ty),.2,1));
+        }
       }
       function end(p,silent){
-        const a=p.grip;a.tx=a.ty=0;a.held=false;
+        const a=p.grip;
+        if(!silent&&hypot(a.tx,a.ty)>.10)api.feedback('unstick',Math.floor(p.x/w*7),clamp(.23+hypot(a.tx,a.ty),.23,1));
+        a.tx=a.ty=0;a.held=false;
         if(!silent&&!api.reduced())a.velocity+=1.3;
       }
       function update(dt){
