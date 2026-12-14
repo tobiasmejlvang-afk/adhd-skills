@@ -4,7 +4,8 @@
   const bound = (x,lo,hi) => Math.max(lo, Math.min(hi,x));
   const wrap = (n,cycle) => ((n % cycle) + cycle) % cycle;
   const pointer = event => ({x:event.clientX, y:event.clientY});
-  const reduced = api => api.reduced() || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  const reduced = api => api.reduced() || motion.matches;
   const screws = '<span class="mc-bolt" aria-hidden="true"></span>'.repeat(4);
 
   function switches(root, api, on, variant) {
@@ -92,6 +93,7 @@
     }
     for (const type of ['pointerup','pointercancel','lostpointercapture']) on(root,type,release);
     reset();
+    on(window,'blur',()=>{contacts.clear();keys.forEach(k=>k.classList.remove('mc-held'))});
     return {reset};
   }
 
@@ -209,7 +211,11 @@
     });
     function reset() { halt(); drag=null; pos=start; draw(true); }
     reset();
-    return {reset,dispose:halt};
+    function settle() { if(drag||frame){drag=null;halt();pos=Math.round(pos);draw(true);} }
+    on(window,'blur',settle);
+    on(window,'resize',()=>{if(drag)settle()});
+    on(document,'visibilitychange',()=>{if(document.hidden)settle()});
+    return {reset,dispose:halt,settle};
   }
 
   function zipper(root,api,on,variant) {
@@ -237,6 +243,7 @@
       if (outline) {ctx.lineWidth=1;ctx.strokeStyle=outline;ctx.stroke();}
     }
     function layout() {
+      if(w!==root.clientWidth||h!==root.clientHeight){active=null;tilt=0}
       w=root.clientWidth;
       h=root.clientHeight;
       if (!w || !h) return;
@@ -436,7 +443,10 @@
     layout();
     function dispose() { cancelAnimationFrame(frame);observer.disconnect(); }
     function reset() { cancelAnimationFrame(frame);active=null;tilt=0;set(.46,true); }
-    return {reset,dispose};
+    function settle() {cancelAnimationFrame(frame);frame=0;active=null;tilt=0;draw()}
+    on(window,'blur',settle);
+    on(document,'visibilitychange',()=>{if(document.hidden)settle()});
+    return {reset,dispose,settle};
   }
 
   window.createMechanic=function(kind,host,api) {
@@ -450,6 +460,11 @@
     const play={switches,dial,zip:zipper}[kind](root,api,on,variant);
     return {
       reset:play.reset,
+      paint(){
+        const still=reduced(api);
+        root.classList.toggle('mc-reduced',still);
+        if(still){root.getAnimations({subtree:true}).forEach(a=>a.cancel());play.settle?.()}
+      },
       destroy() { controller.abort();play.dispose?.();root.remove(); }
     };
   };

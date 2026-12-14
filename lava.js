@@ -37,16 +37,29 @@
    c.className='stone-ground';c.tabIndex=0;c.setAttribute('role','application');
    c.setAttribute('aria-label','Lavasten. Brug piletasterne og mellemrum til at varme stenene.');
    host.append(c);
-   let w=0,h=0,stones=[],embers=[],raf=0,prev=0;
+   let w=0,h=0,stones=[],embers=[],raf=0,prev=0,dead=false;
    const hold=new Map(),cursor={x:.5,y:.5};
    function resize(){
      const d=Math.min(devicePixelRatio,2);
-     if(!c.clientWidth||!c.clientHeight)return;
+     if(dead||!c.clientWidth||!c.clientHeight)return;
+     const oldW=w,oldH=h;
      w=c.clientWidth;h=c.clientHeight;c.width=Math.round(w*d);c.height=Math.round(h*d);
      ctx.setTransform(d,0,0,d,0,0);
      const old=stones;
-     stones=field(w,h);if(old.length===stones.length)stones.forEach((s,i)=>s.heat=old[i].heat);
-     else initial();request();
+     stones=field(w,h);
+     if(!old.length)initial();
+     else {
+       // Preserve both a cold reset and the warm path on a change of orientation.
+       for(const s of stones) {
+         let nearest=Infinity;
+         for(const p of old){
+           const distance=(s.x/w-p.x/oldW)**2+(s.y/h-p.y/oldH)**2;
+           if(distance<nearest){nearest=distance;s.heat=p.heat;s.touched=p.touched}
+         }
+       }
+       for(const e of embers){e.x*=w/oldW;e.y*=h/oldH}
+     }
+     request();
    }
    function initial(){
      for(const s of stones){
@@ -63,11 +76,11 @@
      }
      if(fresh)api.feedback('lava',Math.max(0,Math.min(7,Math.floor(x/w*8))),Math.min(1,radius*.55));
    }
-   function request(){if(!raf)raf=requestAnimationFrame(draw)}
+   function request(){if(!dead&&!raf)raf=requestAnimationFrame(draw)}
    function draw(now){
-     raf=0;if(!w||!h)return;
-     const dt=Math.min(.09,(now-prev)/1000);prev=now;
-     let running=hold.size>0;
+     raf=0;if(dead||!w||!h||document.hidden)return;
+     const dt=prev?Math.min(.09,(now-prev)/1000):1/60;prev=now;
+     let running=[...hold.values()].some(p=>now-p.start<940);
      for(const {x,y,start} of hold.values())heat(x*w,y*h,1.05+Math.min(1,(now-start)/930)*1.5);
      ctx.fillStyle='#140b07';ctx.fillRect(0,0,w,h);
      for(const s of stones){
@@ -114,10 +127,11 @@
      if(c.matches(':focus-visible')){
        ctx.beginPath();ctx.arc(w*cursor.x,h*cursor.y,13,0,7);ctx.lineWidth=2;ctx.strokeStyle='#fff7e2';ctx.stroke();
      }
-     if(running)request();
+     if(running)request();else prev=0;
    }
    function move(e,down){
-     const r=c.getBoundingClientRect(),x=(e.clientX-r.left-c.clientLeft)/w,y=(e.clientY-r.top-c.clientTop)/h;
+     if(dead||!w||!h)return;
+     const r=c.getBoundingClientRect(),unit=n=>Math.min(1,Math.max(0,n)),x=unit((e.clientX-r.left-c.clientLeft)/w),y=unit((e.clientY-r.top-c.clientTop)/h);
      const p=hold.get(e.pointerId);
      if(!down&&!p)return;
      if(p){
@@ -145,7 +159,10 @@
      request();
    };
    c.onkeyup=e=>{if(e.key===' '||e.key==='Enter')hold.delete(-1)};
+   const clear=()=>{hold.clear();prev=0;if(!document.hidden)request()};
+   document.addEventListener('visibilitychange',clear);
+   window.addEventListener('blur',clear);
    const observer=new ResizeObserver(resize);observer.observe(c);resize();
-   return {reset(){embers=[];hold.clear();stones.forEach(s=>s.heat=0);request()},destroy(){observer.disconnect();cancelAnimationFrame(raf);hold.clear()}};
+   return {paint:request,reset(){embers=[];hold.clear();stones.forEach(s=>s.heat=0);request()},destroy(){dead=true;document.removeEventListener('visibilitychange',clear);window.removeEventListener('blur',clear);observer.disconnect();cancelAnimationFrame(raf);hold.clear();c.onfocus=c.onblur=null}};
  };
 })();

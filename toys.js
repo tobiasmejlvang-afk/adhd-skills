@@ -2,7 +2,8 @@
   "use strict";
   const tau = Math.PI * 2;
   const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
-  const reduced = api => api.reduced() || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  const reduced = api => api.reduced() || motion.matches;
   let serial = 0;
 
   function spinner(host, api, on, cleanup) {
@@ -81,7 +82,9 @@
     let segment=0;
     let width, angle = 0, speed = 0, frame = 0, last = 0, held = null;
     const scale = () => {
-      width = Math.min(host.clientWidth * .95, host.clientHeight * 1.01);
+      const next = Math.min(host.clientWidth * .95, host.clientHeight * 1.01);
+      if (width && next!==width) held=null;
+      width=next;
       root.style.width = width + 'px';
     };
     const observer = new ResizeObserver(scale);
@@ -178,7 +181,9 @@
       else if (h.moved && !reduced(api) && Math.abs(release)>.3) start(release);
       else api.feedback('release',segment,.26);
     });
-    on(root, 'lostpointercapture', e => { if (held?.id === e.pointerId) held = null; });
+    for(const type of ['lostpointercapture','pointercancel']) on(root,type,e=>{if(held?.id===e.pointerId)held=null});
+    on(window,'blur',()=>{held=null;stop()});
+    on(document,'visibilitychange',()=>{if(document.hidden){held=null;stop()}});
     on(root, 'click', e => { if (e.detail === 0) toggle(); });
     on(root, 'keydown', e => {
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -191,6 +196,7 @@
     scale();
     paint();
     return {
+      paint(){root.classList.toggle('pt-still',reduced(api));if(reduced(api))stop()},
       reset() { held = null; stop(); angle=segment=0; paint(); },
       destroy() { stop(); observer.disconnect(); cleanup(root); }
     };
@@ -223,9 +229,17 @@
           el.style.transform='translate3d('+(size*j+gap*state[j]).toFixed(2)+'px,0,0)';
         });
       }
+      function releaseGrip(){
+        if(!held)return;
+        balls[held.j].classList.remove('pt-contact');
+        rod.classList.remove('pt-dragging');held=null;
+      }
+      on(window,'blur',releaseGrip);
       function resize() {
+        const before=gap;
         size=Math.min(rod.clientWidth*(.78/count),rod.clientHeight*.85);
         gap=rod.clientWidth-count*size;
+        if(before!==gap)releaseGrip();
         rod.style.setProperty('--diameter',size+'px');
         paint();
       }
@@ -385,11 +399,11 @@
         });
       });
       reset();
-      return {resize,reset,stop};
+      return {resize,reset,stop,releaseGrip};
     });
     const observer = new ResizeObserver(() => rows.forEach(row=>row.resize()));
     observer.observe(root);
-    if (reduced(api)) root.classList.add('pt-still');
+    on(document,'visibilitychange',()=>{if(document.hidden)rows.forEach(row=>{row.releaseGrip();row.stop()})});
     return {
       reset() { rows.forEach(row=>row.reset()); },
       destroy() { rows.forEach(row=>row.stop()); observer.disconnect(); cleanup(root); }

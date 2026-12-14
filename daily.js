@@ -29,7 +29,14 @@
     const [hour, minute] = value.split(':').map(Number);
     const d = new Date(now);
     const local = offset => new Date(d.getFullYear(),d.getMonth(),d.getDate()+offset,hour,minute);
-    const today = local(0);
+    let today = local(0);
+    // During the autumn clock change a local time can occur twice.
+    // A second occurrence later today is closer than the same time tomorrow.
+    if (+today <= now) {
+      const shift = local(1).getTimezoneOffset() - today.getTimezoneOffset();
+      const repeated = new Date(+today + shift*60000);
+      if (shift > 0 && repeated.getHours() === hour && repeated.getMinutes() === minute) today = repeated;
+    }
     const target = day === 'tomorrow' || (day === 'next' && +today <= now) ? local(1) : today;
     if (target.getHours() !== hour || target.getMinutes() !== minute || +target <= now) return null;
     return +target;
@@ -70,6 +77,7 @@
     const host = document.getElementById('daily');
     const icon = (name,size=19) => api.icon(name,size);
     let active = false, wake, state, unavailable = false, rewind = null;
+    let tripDirty = false, tripDraft = null, focusTrip = false;
     try { state = clean(JSON.parse(localStorage.getItem(key))); }
     catch { state = clean(null); unavailable = true; }
     const current = () => state.lists[state.selected];
@@ -89,6 +97,7 @@
     const routine = el('routine'), trip = el('trip');
     el('storage').hidden = !unavailable;
     function save() {
+      if (unavailable) return;
       try { localStorage.setItem(key,JSON.stringify(state)); }
       catch { el('storage').hidden = false; }
     }
@@ -100,7 +109,13 @@
       el('intro').textContent = mode === 'trip' ? 'Se, hvornår du skal være klar til at gå.' : 'Tag din rutine ét skridt ad gangen.';
       updateClock();
     }
-    const focus = selector => host.querySelector(selector)?.focus({preventScroll:true});
+    const focus = selector => {
+      const target = host.querySelector(selector);
+      if (!target || host.hidden) return;
+      target.focus({preventScroll:true});
+      const r = target.getBoundingClientRect();
+      if (r.top < 10 || r.bottom > innerHeight - 80) target.scrollIntoView({block:'center'});
+    };
     const control = (action, text, glyph, kind='dy-btn', disabled=false) =>
       `<button type="button" class="${kind}" data-action="${action}" ${disabled?'disabled':''}>${glyph?icon(glyph):''}${text}</button>`;
     const submit = text => `<button type="submit" class="primary">${icon('check')}${text}</button>`;
@@ -121,7 +136,7 @@
             <p class="dy-sub">${esc(list.name)}</p>
             ${progress}
             <div class="dy-step" role="status">
-              <span>${finished ? icon('check-check',32) : 'Skridt ' + (count+1) + ' af ' + n}</span>
+              <span>${finished ? icon('check-check',32) : 'Skridt ' + (next+1) + ' af ' + n}</span>
               <h2>${finished ? 'Du er i mål' : esc(list.steps[next])}</h2>
             </div>
             <div class="dy-actions">
@@ -192,10 +207,20 @@
       if (create) state.selected = state.lists.push(result) - 1;
       else {
         const old = current();
-        for (const i of old.done) {
-          const newIndex = steps.findIndex((s,j) => s===old.steps[i] && !result.done.includes(j));
-          if (newIndex >= 0) result.done.push(newIndex);
+        // Match the nth occurrence to the nth occurrence, including when
+        // only the second of two identically named steps was checked.
+        const positions = new Map(), mapped = [];
+        steps.forEach((s,i) => {
+          if (!positions.has(s)) positions.set(s,[]);
+          positions.get(s).push(i);
+        });
+        const seen = new Map();
+        for (const s of old.steps) {
+          const n = seen.get(s) || 0;
+          mapped.push(positions.get(s)?.[n]);
+          seen.set(s,n+1);
         }
+        result.done = old.done.map(i=>mapped[i]).filter(Number.isInteger);
         state.lists[state.selected] = result;
       }
       rewind = null;
@@ -204,6 +229,14 @@
     }
 
     function tripForm() {
+      if (tripDraft) {
+        trip.replaceChildren(tripDraft);
+        tripDraft = null;
+        tripDirty = true;
+        updateClock();
+        return;
+      }
+      tripDirty = false;
       const old = state.trip;
       const proposed = Math.ceil((Date.now()+75*60000)/600000)*600000;
       const value = time(old?.target || proposed);
@@ -216,7 +249,7 @@
           <label>Fremme kl.<input name="when" type="time" required value="${value}"></label>
           <label>Dag<select name="day" aria-label="Dag">
             <option value="next">Næste gang</option>
-            <option value="today">I dag</option>
+            <option value="today" ${old && old.target>Date.now() && !tomorrow?'selected':''}>I dag</option>
             <option value="tomorrow" ${tomorrow?'selected':''}>I morgen</option>
           </select></label>
         </div>
@@ -252,11 +285,14 @@
         fields.when.focus(); return;
       }
       state.trip = plan;
+      tripDirty = false;
       save(); drawTrip();
       focus('#dy-schedule');
     }
     function drawTrip() {
       if (!state.trip) { tripForm(); return; }
+      if (tripDirty && el('plan')) tripDraft = el('plan');
+      tripDirty = false;
       const points = stages(state.trip);
       trip.innerHTML = `
         <div class="dy-countdown" id="dy-schedule" tabindex="-1">
@@ -268,7 +304,7 @@
             <div><b>${time(p.stamp)}</b><small></small></div></li>`).join('')}
         </ol>
         <div class="dy-actions">
-          ${control('trip-edit','Redigér','pencil','dy-quiet')}
+          ${control('trip-edit',tripDraft?'Fortsæt ændring':'Redigér','pencil','dy-quiet')}
           ${control('trip-stop','Afslut plan','x','dy-quiet')}
         </div>
         ${control('door','Åbn tjeklisten','list-checks','primary dy-wide')}
@@ -289,6 +325,10 @@
       if (!title) return;
       const now = Date.now(), points = stages(state.trip);
       const next = points.findIndex(p=>p.stamp > now);
+      if (panel === routine && next < 0) {
+        title.closest('.dy-quick')?.remove();
+        return;
+      }
       const label = next < 0 ? 'Tidspunktet er passeret' : points[next].title + ' om';
       if (title.textContent !== label) title.textContent = label;
       panel.querySelector('[data-count]').textContent = next < 0 ? '' : duration(points[next].stamp - now);
@@ -317,6 +357,7 @@
       }
     });
     trip.addEventListener('input', () => {
+      tripDirty = true;
       if (el('trip-error')) el('trip-error').textContent='';
       previewDate();
     });
@@ -370,20 +411,73 @@
         case 'undo-reset': list.done=rewind || [];rewind=null;refocus='[data-action="reset"]';break;
         case 'again': rewind=[...list.done];list.done=[];state.one=true;refocus='[data-action="advance"]';break;
         case 'trip-edit': tripForm();focus('#dy-plan input'); return;
-        case 'trip-cancel': drawTrip();focus('#dy-schedule'); return;
-        case 'trip-stop': state.trip=null;save();tripForm();focus('#dy-plan input');return;
-        case 'door': state.selected=1;state.one=false;rewind=null;setMode('routine');break;
+        case 'trip-cancel': tripDirty=false;drawTrip();focus('#dy-schedule'); return;
+        case 'trip-stop': state.trip=null;tripDraft=null;save();tripForm();focus('#dy-plan input');return;
+        case 'door':
+          if (el('edit')) {
+            setMode('routine');save();focus('#dy-edit input');
+            api.toast('Gem eller annullér din åbne rutine, før du skifter tjekliste.');
+            return;
+          }
+          state.selected=1;state.one=false;rewind=null;setMode('routine');break;
         case 'schedule': drawTrip();setMode('trip');save();focus('#dy-schedule');return;
         default: return;
       }
       save();drawRoutine(refocus);
+    });
+    function overview() {
+      const list = current(), now = Date.now();
+      const next = state.trip && stages(state.trip).find(p=>p.stamp>now);
+      return {routine:list.name, step:list.steps.find((_,i)=>!list.done.includes(i)) || '',
+        trip:next?.title || '', when:next?.stamp || 0};
+    }
+    function openTrip() {
+      if (state.trip || !el('plan')) drawTrip();
+      setMode('trip');
+      save();
+      focusTrip = !active;
+      api.go('daily');
+      if (active) focus('#dy-schedule, #dy-plan input');
+    }
+    // Keep other tabs from resurrecting deleted routines. An open editor
+    // survives ordinary updates, but cannot overwrite a concurrently edited list.
+    window.addEventListener('storage',event=>{
+      if (event.key !== key && event.key !== null) return;
+      let raw;
+      try { raw = JSON.parse(localStorage.getItem(key)); } catch { return; }
+      const edit = el('edit'), before = current();
+      const fresh = clean(raw);
+      if (raw) {
+        fresh.mode = state.mode;
+        fresh.one = state.one;
+        const same = fresh.lists.findIndex(l=>l.name===before.name);
+        if (same>=0) fresh.selected = same;
+        if (edit && edit.dataset.create!=='true' &&
+          (same<0 || JSON.stringify(fresh.lists[same].steps)!==JSON.stringify(before.steps))) {
+          edit.dataset.create='true';
+          edit.querySelectorAll('[data-action="restore"],[data-action="delete"],.dy-ask').forEach(b=>b.remove());
+          el('error').textContent='Rutinen er ændret i et andet vindue. Gem din kladde som en ny rutine.';
+        }
+      } else {
+        tripDraft = null;
+        tripDirty = false;
+      }
+      state=fresh;rewind=null;
+      if (!raw || !edit) drawRoutine();
+      if (!tripDirty) drawTrip();
+      setMode(state.mode);
     });
     document.addEventListener('visibilitychange',updateClock);
     drawRoutine();
     drawTrip();
     setMode(state.mode);
     return {
-      enter() { active=true;updateClock(); },
+      overview, openTrip,
+      enter() {
+        active=true;
+        updateClock();
+        if (focusTrip) { focusTrip=false; focus('#dy-schedule, #dy-plan input'); }
+      },
       leave() { active=false;clearTimeout(wake); }
     };
   };

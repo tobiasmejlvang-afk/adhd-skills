@@ -186,7 +186,7 @@
             </button>
             <label class="sound-slider">
               <span aria-hidden="true">${api.icon('volume-2',17)}</span>
-              <input aria-label="Lydstyrke, ${track.title.toLowerCase()}" type="range" min="1" max="100" value="${track.volume}">
+              <input aria-label="Lydstyrke, ${track.title.toLowerCase()}" type="range" min="0" max="100" value="${track.volume}">
             </label>
           </div>`).join('')}
       </div>
@@ -194,7 +194,7 @@
         <label class="sound-sleep">
           ${api.icon('timer',20)}
           Sluk efter
-          <select aria-label="Sluk alle lyde efter">
+          <select aria-label="Sluk alle lyde efter" autocomplete="off">
             <option value="0">Fra</option>
             ${[5,10,15,20,25,30,45,60].map(m => `<option value="${m}">${m} min.</option>`).join('')}
           </select>
@@ -270,13 +270,16 @@
       card.current = null;
       if (!started) return;
       const now = ctx.currentTime;
+      gain.gain.cancelScheduledValues(now);
       gain.gain.setTargetAtTime(0, now, .045);
       source.stop(now + .42);
     }
 
     function stopAll() {
+      const returnTo = document.activeElement === stopButton ? cards.find(card=>card.current)?.button : null;
       cards.forEach(stopCard);
       update();
+      returnTo?.focus({preventScroll:true});
     }
 
     async function toggle(card) {
@@ -298,15 +301,10 @@
         const gain = ctx.createGain();
         card.current = {source,gain,started:false};
         update();
-        ctx.resume().catch(() => {
-          if (card.current?.source === source) {
-            stopCard(card);
-            update();
-            api.toast('Lyden kunne ikke starte. Prøv igen.');
-          }
-        });
+        const resume = ctx.resume();
         if (!card.buffer) card.buffer = renderTrack(ctx,card.track);
-        const audio = await card.buffer;
+        const [audio] = await Promise.all([card.buffer,resume]);
+        timerTick();
         if (card.current?.source !== source) return;
         source.buffer = audio;
         source.loop = true;
@@ -318,7 +316,7 @@
         source.start();
         card.current.started = true;
       } catch {
-        if (card.current && card.current.source !== source) return;
+        if (source && card.current?.source !== source) return;
         card.current = null;
         card.buffer = null;
         update();
@@ -329,9 +327,14 @@
     for (const card of cards) {
       const {button,slider} = card;
       function changeVolume() {
-        slider.style.setProperty('--level', ((slider.valueAsNumber - 1)/99*100) + '%');
+        slider.style.setProperty('--level', slider.valueAsNumber + '%');
         slider.setAttribute('aria-valuetext', slider.value + ' %');
-        card.current?.gain.gain.setTargetAtTime(gainFor(card), ctx.currentTime, .04);
+        if (card.current?.started) {
+          const gain = card.current.gain.gain, now = ctx.currentTime;
+          gain.cancelScheduledValues(now);
+          gain.setTargetAtTime(gainFor(card), now, .025);
+          if (!slider.valueAsNumber) gain.setValueAtTime(0,now+.20);
+        }
       }
       changeVolume();
       slider.addEventListener('input', changeVolume);
@@ -340,7 +343,18 @@
     select.addEventListener('change', setTimer);
     stopButton.addEventListener('click', stopAll);
     document.addEventListener('visibilitychange', timerTick);
-    window.addEventListener('pagehide', stopAll);
+    window.addEventListener('pagehide', () => {
+      // A frozen page cannot complete the fade. Disconnect immediately so
+      // a restored back/forward-cache entry never replays an old sound.
+      stopAll();
+      clearTimeout(suspendId);
+      if (ctx) {
+        bus?.disconnect();
+        if (ctx.state!=='closed') ctx.close().catch(()=>{});
+        ctx=null;
+        bus=null;
+      }
+    });
     return {enter: timerTick, leave() {}, stopAll};
   };
 })();

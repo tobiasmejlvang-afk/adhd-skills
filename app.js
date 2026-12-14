@@ -1,8 +1,10 @@
 (() => {
  'use strict';
- document.documentElement.dataset.build='4';
+ document.documentElement.dataset.build='5';
  const $=sel=>document.querySelector(sel);
- const names={ideas:'Idérum',screening:'Har jeg ADHD?',play:'Fingerleg',focus:'Fokus',notes:'Tanker',daily:'Hverdag',sounds:'Lyde',breath:'Åndedræt'};
+ PATHS.home='<path d="m2 11 10-9 10 9m-17-2v12h5v-7h4v7h5V9"/>';
+ PATHS.grid='<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>';
+ const names={home:'I dag',ideas:'Idérum',screening:'Har jeg ADHD?',play:'Fingerleg',focus:'Fokus',notes:'Tanker',daily:'Hverdag',sounds:'Lyde',breath:'Åndedræt'};
  PATHS.bot='<rect x="3" y="6" width="18" height="14" rx="5"/><path d="M12 6V3H9M8.5 12v2m7-2v2M1 12v3m22-3v3"/>';
  PATHS.more='<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>';
  PATHS.reflect='<circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.7 2.5q-1.7 1-1.7 2M12 17v.1"/>';
@@ -12,11 +14,17 @@
  let toastTimer;
  function toast(str){clearTimeout(toastTimer);$('#toast').textContent=str;toastTimer=setTimeout(()=>$('#toast').textContent='',3600)}
  const key='pusterum.valg.1',motion=matchMedia('(prefers-reduced-motion: reduce)');
- const prefs={sound:false,buzz:false,haptic:1,plain:false,reduced:motion.matches,color:'spring',level:45,glow:100};
+ const prefs={start:'home',sound:false,buzz:false,haptic:1,plain:false,reduced:motion.matches,color:'spring',level:45,glow:100};
  try{
    const stored=JSON.parse(localStorage.getItem(key));
    if(stored)for(const k in prefs)if(typeof stored[k]===typeof prefs[k])prefs[k]=stored[k];
  }catch{}
+ if(!Object.hasOwn(names,prefs.start))prefs.start='home';
+ if(!['spring','ocean','sand'].includes(prefs.color))prefs.color='spring';
+ if(![0,1,2].includes(prefs.haptic))prefs.haptic=1;
+ for(const [k,min] of [['glow',22],['level',1]])prefs[k]=Math.min(100,Math.max(min,prefs[k]));
+ $('#start-pref').value=prefs.start;
+ $('#start-pref').onchange=e=>{prefs.start=e.target.value;save()};
  const vibrates=typeof navigator.vibrate==='function';
  if(!vibrates)prefs.buzz=false;
  function save(){try{localStorage.setItem(key,JSON.stringify(prefs))}catch{toast('Valgene gælder kun, til siden lukkes.')}}
@@ -112,6 +120,7 @@
    document.querySelectorAll('[data-tempo]').forEach(b=>b.onclick=()=>{
      tempo=Number(b.dataset.tempo);document.querySelectorAll('[data-tempo]').forEach(el=>el.setAttribute('aria-pressed',String(el===b)));reset();
    });
+   document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
    return {leave:pause};
  }
  const daily=window.initDaily(api),plan=window.initPlan(api),sounds=window.initSounds(api),breathe=breath();
@@ -121,25 +130,28 @@
  more.onclick=e=>{e.preventDefault();extras.showModal()};
  more.onkeydown=e=>{if(e.key===' '){e.preventDefault();extras.showModal()}};
  extras.onclick=e=>{if(e.target.closest('button,a')||e.target===extras)extras.close()};
- const pages={ideas,screening,play,daily,notes:plan,focus:plan,sounds,breath:breathe};
+ const home=window.initHome(api,plan,daily,play,ideas);
+ const pages={home,ideas,screening,play,daily,notes:plan,focus:plan,sounds,breath:breathe};
  let current;
  function navigate(){
    document.querySelectorAll('dialog[open]').forEach(d=>d.close());
-   const page=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'play';
+   const page=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):prefs.start;
    if(page!==current){
      pages[current]?.leave?.(current);
      for(const id of Object.keys(pages)){
        $('#'+id).hidden=id!==page;
-       const link=$('nav a[href="#'+id+'"]');
-       if(page===id)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
+       document.querySelectorAll('nav a[href="#'+id+'"],#extras a[href="#'+id+'"]').forEach(link=>{
+         if(page===id)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
+       });
      }
-     if(['sounds','breath','screening'].includes(page))more.setAttribute('aria-current','page');else more.removeAttribute('aria-current');
-     current=page;document.title='Pusterum · '+names[current];pages[current].enter?.(current);
+     if(!$('nav a[href="#'+page+'"]'))more.setAttribute('aria-current','page');else more.removeAttribute('aria-current');
+     const moving=!!current;current=page;document.title='Pusterum · '+names[current];pages[current].enter?.(current);
+     if(moving){const title=$('#'+page+' h1');if(title){title.tabIndex=-1;title.focus({preventScroll:true})}}
    }
    window.scrollTo(0,0);
  }
  window.addEventListener('hashchange',navigate);navigate();
- document.querySelectorAll('nav a,.brand,#extras a').forEach(el=>el.addEventListener('click',e=>{if(el.hash===location.hash){e.preventDefault();window.scrollTo(0,0)}}));
+ document.querySelectorAll('nav a,.brand,#extras a').forEach(el=>el.addEventListener('click',e=>{if(el.hash===location.hash&&el!==more){e.preventDefault();window.scrollTo(0,0)}}));
  if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
    const service=navigator.serviceWorker,existing=!!service.controller;
    service.addEventListener('controllerchange',()=>{if(existing)toast('Opdatering klar. Genindlæs siden, når du er klar.')});

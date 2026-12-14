@@ -123,7 +123,7 @@
         <div class="sc-more">
           <h3>Forbered en samtale med lægen</h3>
           <p>Besvar fem frivillige spørgsmål her i Pusterum. Du får et personligt oplæg uden point eller diagnose.</p>
-          <div class="sc-actions">${btn('clear','Tilbage','sc-back','undo-2')}${btn('start','Begynd her','primary','chevron-right')}</div>
+          <div class="sc-actions">${responses.length ? btn('clear','Ryd svar','sc-back','eraser') : btn('clear','Tilbage','sc-back','undo-2')}${btn('start',responses.length?'Fortsæt':'Begynd her','primary','chevron-right')}</div>
         </div>`);
     }
     function young() {
@@ -139,7 +139,7 @@
         </div>`);
     }
     function showStep(index) {
-      if (index < 0) { responses=[];adult();return; }
+      if (index < 0) { step=-1;adult();return; }
       if (index === prompts.length) { summary(); return; }
       step = index;
       const q = prompts[index];
@@ -219,7 +219,7 @@
       switch(b.dataset.sc) {
         case 'young': young();break;
         case 'adult': adult();break;
-        case 'start': responses = prompts.map(()=>new Set());showStep(0);break;
+        case 'start': if (!responses.length) responses=prompts.map(()=>new Set());showStep(0);break;
         case 'next': showStep(step+1);break;
         case 'back': showStep(step-1);break;
         case 'clear': clear(true);break;

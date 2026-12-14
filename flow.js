@@ -192,10 +192,18 @@
         const target=at(p.x);
         while(target!==p.string){
           const dir=Math.sign(target-p.string);
+          const previous=p.string;
           pluck(p,dir*step*.47,false);hold(p,p.string+dir);
+          const other=Array.from(contacts.values()).find(q=>q!==p&&q.string===previous);
+          if(other)hold(other,previous);
         }
       }
-      function end(p,silent){pluck(p,p.x-lines[p.string].x,silent)}
+      function end(p,silent){
+        pluck(p,p.x-lines[p.string].x,silent);
+        // If two fingers share a string, the remaining finger takes the tension.
+        const other=Array.from(contacts.values()).find(q=>q.string===p.string);
+        if(other)hold(other,p.string);
+      }
       function draw(dt) {
         g.drawImage(back,0,0,w,h);
         g.lineCap='round';g.lineJoin='round';
@@ -206,6 +214,7 @@
           const light=p?1:exp(-s.t*4);
           const reduced=api.reduced();
           if(s.t<(reduced?.14:1.04)){s.t+=dt;again=true}
+          else if(reduced)s.t=2;
           g.beginPath();g.moveTo(x,pad);
           if(p){
             const y=pad+(h-2*pad)*bend(p);
@@ -355,7 +364,11 @@
         const x=clamp((p.x-cx)/rx,-.93,.93),y=clamp((p.y-cy)/ry,-.93,.93);
         p.grip={x,y,dx:0,dy:0,tx:0,ty:0,vx:0,vy:0,held:true,
           pressure:api.reduced()?.09:.02,velocity:api.reduced()?0:2.9};
-        p.travel=0;grips.push(p.grip);grips=grips.slice(-14);
+        p.travel=0;grips.push(p.grip);
+        if(grips.length>14){
+          const settled=grips.findIndex(g=>!g.held);
+          if(settled>=0)grips.splice(settled,1);
+        }
         api.feedback('gel',Math.floor(p.x/w*7),[.58,.81,.7][variant]);
       }
       function move(p,dx,dy){

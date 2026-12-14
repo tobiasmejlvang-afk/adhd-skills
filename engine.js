@@ -29,7 +29,8 @@
  async function weights(choice,cache,progress,signal){
    const [url,expected]=resource(choice);
    const saved=await cache?.match(url);
-   if(saved){const blob=await saved.blob();if(blob.size===expected)return blob;await cache.delete(url)}
+   if(saved){const blob=await saved.blob();if(blob.size===expected&&(await blob.slice(0,4).text())==='GGUF')return blob;await cache.delete(url)}
+   signal.throwIfAborted();
    const response=await fetch(url,{signal,credentials:'omit',referrerPolicy:'no-referrer'});
    if(!response.ok)throw Error('model '+response.status);
    let count=0;
@@ -46,7 +47,7 @@
    return file;
  }
  const safe=s=>s.replace(/<\||\|>|<\/?think>/gi,' ');
- const modes=['Byg videre på idéen. Giv et konkret forslag og stil ét nysgerrigt spørgsmål.','Giv to uventede, meget forskellige muligheder. Brug konkrete eksempler.','Find én udfordring i idéen. Foreslå, hvordan jeg kan afprøve en løsning.','Foreslå ét forsøg på ti minutter.'];
+ const modes=['Foreslå en konkret idé.','Giv to vilde idéer.','Find en risiko og en løsning.','Foreslå et lille forsøg.'];
  const clean=text=>text.replace(/<think>[\s\S]*?(<\/think>|$)/gi,'').replace(/<\/?think>|<\|.*?\|>/gi,'').trim();
  window.newIdeaEngine=()=>{
    let local=null,kind='';
@@ -63,36 +64,36 @@
        const model=await weights(choice,cache,onProgress,signal);
        signal.throwIfAborted();onProgress(101);
        runner=new Wllama({'single-thread/wllama.wasm':wasm},{logger:{log(){},warn(){},error(){},debug(){}}});
-       await runner.loadModel([model],{n_ctx:2048,n_threads:1,n_batch:128});
+       await runner.loadModel([model],{n_ctx:1536,n_threads:1,n_batch:32});
        signal.throwIfAborted();local=runner;kind=choice;
      }catch(e){try{await runner?.exit()}catch{}throw e}
      finally{if(js)URL.revokeObjectURL(js);if(wasm)URL.revokeObjectURL(wasm)}
    }
    async function answer(history,mode,signal,show){
      if(!local)throw Error('missing');
-     const system='Du er Glød. Svar direkte på brugerens sidste spørgsmål på dansk i 2 korte sætninger. Giv konkrete, kreative idéer. Ingen sundhedsråd eller farlige anvisninger. '+modes[mode];
+     const system='Svar naturligt på dansk. Skriv to korte sætninger.';
      const part=(role,t)=>'<|im_start|>'+role+'\n'+safe(t)+'<|im_end|>\n';
-     let recent=history.slice(-7);
+     let recent=history.slice(-5);
      if(recent[0].role!=='user')recent=recent.slice(1);
      let prompt='';
      while(recent.length){
-       prompt=part('system',system)+recent.map(({role,text},i)=>part(role,text.slice(0,i===recent.length-1?1200:480))).join('')+'<|im_start|>assistant\n<think>\n\n</think>\n\n';
-       if((await local.tokenize(prompt,true)).length<1750)break;
+       prompt=part('system',system)+recent.map(({role,text},i)=>part(role,i===recent.length-1?text.slice(0,1200)+'\n'+modes[mode]:text.slice(0,280))).join('')+'<|im_start|>assistant\n<think>\n\n</think>\n\n';
+       if((await local.tokenize(prompt,true)).length<1360)break;
        if(recent.length===1)throw Error('length');
        recent=recent.slice(2);
      }
      signal.throwIfAborted();
-     const response=await local.createCompletion(prompt,{nPredict:kind==='mini'?112:156,abortSignal:signal,useCache:true,
-       sampling:{temp:mode===1?.67:.38,top_k:20,top_p:.84,penalty_repeat:1.08,penalty_last_n:72},
+     const response=await local.createCompletion(prompt,{nPredict:kind==='mini'?84:100,abortSignal:signal,useCache:true,
+       sampling:{temp:mode===1?.60:.28,top_k:20,top_p:.84,penalty_repeat:1.08,penalty_last_n:72},
        onNewToken:(_token,_piece,txt)=>{if(!signal.aborted)show(clean(txt))}
      });
      signal.throwIfAborted();
      let message=clean(response);
+     if(!message)throw Error('empty');
      if(!/[.?!…»”"']$/.test(message)){
        const end=Math.max(message.lastIndexOf('. '),message.lastIndexOf('! '),message.lastIndexOf('? '),message.lastIndexOf('.\n'));
        message=end>40?message.slice(0,end+1):message+'…';
      }
-     if(!message)throw Error('empty');
      return message;
    }
    return {load,answer,release,ready:()=>kind,clear:async()=>{await release();if('caches' in window)await caches.delete(CACHE)},

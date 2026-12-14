@@ -231,7 +231,9 @@
         }
         if((ctx.state==='suspended'||ctx.state==='interrupted')&&!resuming){
           resuming=true;
-          ctx.resume().catch(()=>{if(!document.hidden)unavailable()}).finally(()=>{resuming=false});
+          const current=ctx;
+          current.resume().catch(()=>{if(ctx===current&&!document.hidden)unavailable()})
+            .finally(()=>{if(ctx===current)resuming=false});
         }
       }catch{unavailable()}
     }
@@ -290,7 +292,14 @@
         voices.add(voice);
       }catch{unavailable()}
     }
-    window.addEventListener('pagehide',stopFeedback);
+    window.addEventListener('pagehide',()=>{
+      stopFeedback();
+      bus?.disconnect();
+      limiter?.disconnect();
+      if(ctx&&ctx.state!=='closed')ctx.close().catch(()=>{});
+      ctx=bus=limiter=null;
+      resuming=false;
+    });
     return {feedback,pluck:(i,strength)=>feedback('pluck',i,strength),
       stopFeedback,prepareAudio,refreshFeedback};
   };

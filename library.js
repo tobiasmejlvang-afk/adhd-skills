@@ -38,11 +38,12 @@
    let saved={};try{saved=JSON.parse(localStorage.getItem(key))||{}}catch{}
    const valid=id=>list.some(k=>k[0]===id);
    let current=valid(saved.current)?saved.current:'pop';
-   const stars=Array.isArray(saved.stars)?saved.stars.filter(valid).slice(0,4):[];
+   const stars=Array.isArray(saved.stars)?[...new Set(saved.stars.filter(valid))].slice(0,4):[];
    const variants={};for(const [id] of list)variants[id]=[0,1,2].includes(saved.variants?.[id])?saved.variants[id]:0;
    let size=[0,1,2].includes(saved.size)?saved.size:0;
    const remember=()=>{try{localStorage.setItem(key,JSON.stringify({current,stars,variants,size}))}catch{api.toast('Valg gælder kun i denne fane.')}};
    function renderDock(){
+     const currentFocus=dock.contains(document.activeElement)?document.activeElement.closest('button'):null;
      const count=compact.matches?4:5;
      const keys=Array.from(new Set(stars.concat(['pop','switches','spin','strings','gel']))).slice(0,count);
      if(!keys.includes(current))keys[count-1]=current;
@@ -50,6 +51,7 @@
        const item=list.find(k=>k[0]===id);
        return '<button data-toy="'+id+'" aria-pressed="'+(current===id)+'">'+icon(id,mini)+'<span>'+item[1]+'</span></button>';
      }).join('')+'<button id="all-toys" aria-label="Alle 12 fingerlege" aria-haspopup="dialog">'+grid+'<span>Alle 12</span></button>';
+     if(currentFocus) (dock.querySelector('[data-toy="'+currentFocus.dataset.toy+'"]')||$('#all-toys')).focus({preventScroll:true});
    }
    function choose(id){
      if(!valid(id))return;
@@ -102,6 +104,6 @@
    library.addEventListener('close',()=>{if(!document.activeElement||document.activeElement===document.body)$('#all-toys').focus({preventScroll:true})});
    compact.addEventListener('change',renderDock);
    renderDock();
-   return {get current(){return current},get item(){return list.find(x=>x[0]===current)},get variant(){return variants[current]},get size(){return size}};
+   return {overview(){return {name:list.find(row=>row[0]===current)[1],favorites:stars.map(id=>list.find(row=>row[0]===id)[1])}},get current(){return current},get item(){return list.find(x=>x[0]===current)},get variant(){return variants[current]},get size(){return size}};
  };
 })();

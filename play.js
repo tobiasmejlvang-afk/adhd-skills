@@ -37,7 +37,7 @@ window.initPlay=api=>{
  const canvasStates={};
  function bubbles(variant){
    const board=document.createElement('div'),cols=(portrait.matches?[6,5,4]:[8,6,4])[library.size],rows=portrait.matches?cols:cols/2,buttons=[],pointers=new Map(),pending=new Map();
-   if(lastGrid!==cols*rows){popped.clear();lastGrid=cols*rows}
+   if(lastGrid!==library.size){popped.clear();lastGrid=library.size}
    board.style.gridTemplateColumns='repeat('+cols+',1fr)';board.style.gridTemplateRows='repeat('+rows+',1fr)';
    const setPressed=(i,value)=>{
      if(!buttons[i])return;
@@ -57,6 +57,7 @@ window.initPlay=api=>{
    board.className='bubble-board';
    let focus=0;
    function paint(){
+     if(api.reduced())buttons.forEach(b=>b.getAnimations().forEach(a=>a.cancel()));
      const colors=palettes[api.prefs.color]||palettes.spring;
      buttons.forEach((b,i)=>{
        const idx=Math.round((i%cols)*7/(cols-1)),c=colors[idx];
@@ -109,21 +110,48 @@ window.initPlay=api=>{
    };
    board.onpointermove=follow;
    board.onlostpointercapture=board.onpointerup=board.onpointercancel=e=>pointers.delete(e.pointerId);
-   return {paint,reset(){clearPending();popped.clear();buttons.forEach(b=>b.setAttribute('aria-pressed','false'))},destroy(){clearPending();if(variant)popped.clear();pointers.clear()}};
+   return {paint,reset(){clearPending();popped.clear();buttons.forEach(b=>{b.getAnimations().forEach(a=>a.cancel());b.setAttribute('aria-pressed','false')})},destroy(){clearPending();if(variant)popped.clear();pointers.clear()}};
  }
  function canvasToy(type,variant){
    const water=type==='water',c=document.createElement('canvas'),ctx=c.getContext('2d');
    host.append(c);c.tabIndex=0;c.setAttribute('role','application');c.setAttribute('aria-label',water?'Vand. Flyt med piletaster, lav ringe med mellemrum.':'Tegneflade. Flyt med piletaster, slå stregen til eller fra med mellemrum.');
-   let width,height,raf=0,paths=canvasStates[type]||[],points=new Map(),hue=7,ringTime=0;
+   let width,height,raf=0,paths=canvasStates[type]||[],points=new Map(),hue=7,disposed=false;
+   const ringTime=new Map();
+   // Cache completed strokes. A long drawing then costs one bitmap and the active strokes per frame.
+   const layer=water?null:document.createElement('canvas'),ink=layer?.getContext('2d');
+   let cached=0,dirty=false;
+   function trace(target,path){
+     if(!path.ps.length)return;
+     target.save();target.translate(width/2,height/2);
+     target.lineCap=target.lineJoin='round';target.shadowBlur=6;target.shadowColor='#ff5d1480';
+     target.strokeStyle=path.color;target.lineWidth=path.m===2?Math.max(3,width*.008):Math.max(6,width*.018);
+     const copies=[1,2,8][path.m];
+     const X=p=>(p.x-.5)*width,Y=p=>(p.y-.5)*height;
+     const geometry=new Path2D();let prev=path.ps[0];
+     geometry.moveTo(X(prev),Y(prev));
+     for(const pt of path.ps){
+       geometry.quadraticCurveTo(X(prev),Y(prev),(X(prev)+X(pt))/2,(Y(prev)+Y(pt))/2);prev=pt;
+     }
+     geometry.lineTo(X(prev)+.01,Y(prev)+.01);
+     for(let k=0;k<copies;k++){
+       target.save();
+       if(path.m===2)target.rotate(Math.floor(k/2)*Math.PI/2);
+       if(k%2)target.scale(-1,1);
+       target.stroke(geometry);target.restore();
+     }
+     target.restore();
+   }
    const cursor={x:.5,y:.5,down:false};
    function paint(){
      const now=performance.now();raf=0;
+     if(disposed||!width||!height)return;
      ctx.clearRect(0,0,width,height);
      if(water){
        const g=ctx.createRadialGradient(width*.56,height*.3,3,width*.44,height*.56,width*.76);g.addColorStop(0,'#674234');g.addColorStop(.28,'#432921');g.addColorStop(.67,'#201e25');g.addColorStop(1,'#101115');
        ctx.fillStyle=g;ctx.fillRect(0,0,width,height);
        paths=paths.filter(p=>now-p.t<2150||api.reduced()).slice(-40);
        for(const p of paths){
+         if(now<p.t)continue;
          const age=Math.max(0,(now-p.t)/2150);
          const t=api.reduced()?.33:Math.min(1,1-Math.pow(Math.max(0,1-age),1.6));
          if(t<.25&&!api.reduced()){
@@ -143,43 +171,31 @@ window.initPlay=api=>{
        }
        if(paths.length&&!api.reduced())raf=requestAnimationFrame(paint);
      }else{
-       ctx.lineCap=ctx.lineJoin='round';ctx.lineWidth=Math.max(5,width*.016);
-       ctx.save();ctx.translate(width/2,height/2);ctx.shadowBlur=6;ctx.shadowColor='#ff5d1480';
-       for(const path of paths){
-         ctx.strokeStyle=path.color;ctx.lineWidth=path.m===2?Math.max(3,width*.008):Math.max(6,width*.018);
-         const copies=[1,2,8][path.m];
-         for(let k=0;k<copies;k++){
-           ctx.save();
-           if(path.m===2)ctx.rotate(Math.floor(k/2)*Math.PI/2);
-           if(k%2)ctx.scale(-1,1);
-           ctx.beginPath();
-           let prev=path.ps[0];
-           const X=p=>(p.x-.5)*width,Y=p=>(p.y-.5)*height;
-           ctx.moveTo(X(prev),Y(prev));
-           for(const pt of path.ps){
-             ctx.quadraticCurveTo(X(prev),Y(prev),(X(prev)+X(pt))/2,(Y(prev)+Y(pt))/2);prev=pt;
-           }
-           ctx.lineTo(X(prev)+.01,Y(prev)+.01);ctx.stroke();ctx.restore();
-         }
-       }
-       ctx.restore();
+       if(dirty){ink.clearRect(0,0,width,height);cached=0;dirty=false}
+       const activeStrokes=new Set(points.values());
+       while(cached<paths.length&&!activeStrokes.has(paths[cached]))trace(ink,paths[cached++]);
+       ctx.drawImage(layer,0,0,width,height);
+       for(let j=cached;j<paths.length;j++)trace(ctx,paths[j]);
      }
      if(c.matches(':focus-visible')){
        ctx.beginPath();ctx.arc(cursor.x*width,cursor.y*height,9,0,7);ctx.lineWidth=2;ctx.strokeStyle='#ffce98';ctx.stroke();
      }
    }
-   function request(){if(!raf)raf=requestAnimationFrame(paint)}
+   function request(){if(!raf&&!disposed)raf=requestAnimationFrame(paint)}
    function resize(){
      const d=Math.min(devicePixelRatio,2);width=c.clientWidth;height=c.clientHeight;
-     c.width=width*d;c.height=height*d;ctx.setTransform(d,0,0,d,0,0);request();
+     if(disposed||!width||!height)return;
+     c.width=Math.round(width*d);c.height=Math.round(height*d);ctx.setTransform(d,0,0,d,0,0);
+     if(layer){layer.width=c.width;layer.height=c.height;ink.setTransform(d,0,0,d,0,0);dirty=true}
+     request();
    }
    function add(id,pt,first){
      if(water){
-       const t=performance.now();if(!first&&t-ringTime<[88,45,145][variant])return;
-       paths.push({...pt,t});ringTime=t;
+       const t=performance.now();if(!first&&t-(ringTime.get(id)??0)<[88,45,145][variant])return;
+       paths.push({...pt,t});ringTime.set(id,t);
        if(variant===1&&!api.reduced())for(let j=0;j<2;j++)paths.push({x:pt.x+.19*Math.sin(t*.02+j*3),y:pt.y+.19*Math.cos(t*.017+j*3),t:t+j*75});if(api.reduced())paths=paths.slice(-5);
      }else{
-       if(first||!points.get(id)){hue=(hue+13)%48;const p={m:variant,color:'hsl('+hue+',100%,62%)',ps:[]};paths.push(p);points.set(id,p);if(paths.length>240)paths.shift()}
+       if(first||!points.get(id)){hue=(hue+13)%48;const p={m:variant,color:'hsl('+hue+',100%,62%)',ps:[]};paths.push(p);points.set(id,p);if(paths.length>240){paths.shift();dirty=true}}
        let path=points.get(id);
        if(path.ps.length>3000)path.ps=path.ps.filter((p,i)=>!(i%2));
        path.ps.push(pt);
@@ -190,17 +206,23 @@ window.initPlay=api=>{
      request();
    }
    function pointer(e,first){
-     const r=c.getBoundingClientRect();const pt={x:(e.clientX-r.left-c.clientLeft)/width,y:(e.clientY-r.top-c.clientTop)/height};
+     if(disposed||!width||!height)return;
+     const r=c.getBoundingClientRect(),unit=n=>Math.max(0,Math.min(1,n));
+     const pt={x:unit((e.clientX-r.left-c.clientLeft)/width),y:unit((e.clientY-r.top-c.clientTop)/height)};
      add(e.pointerId,pt,first);
    }
    c.onpointerdown=e=>{if(e.button)return;e.preventDefault();c.setPointerCapture(e.pointerId);pointer(e,true)};
-   c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId))pointer(e,false)};
-   c.onpointercancel=c.onlostpointercapture=e=>points.delete(e.pointerId);
-   c.onfocus=c.onblur=request;
+   c.onpointermove=e=>{if((points.has(e.pointerId)||ringTime.has(e.pointerId))&&c.hasPointerCapture(e.pointerId))pointer(e,false)};
+   c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>{
+     ringTime.delete(e.pointerId);if(points.delete(e.pointerId))request();
+   };
+   c.onfocus=request;c.onblur=()=>{points.delete(-1);cursor.down=false;request()};
    c.onkeydown=e=>{
      if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','Enter'].includes(e.key))return;e.preventDefault();
      if(!e.key.startsWith('Arrow')){
+       if(e.repeat)return;
        if(!water)cursor.down=!cursor.down;
+       if(!cursor.down && !water){points.delete(-1);request()}
        if(water||cursor.down)add(-1,{...cursor},true);return;
      }
      cursor.x=Math.min(1,Math.max(0,cursor.x+((e.key==='ArrowRight')-(e.key==='ArrowLeft'))*.04));
@@ -209,7 +231,18 @@ window.initPlay=api=>{
    };
    const observer=new ResizeObserver(resize);observer.observe(c);resize();
    if(water)paths=[{x:.27,y:.62,t:performance.now()-720},{x:.72,y:.35,t:performance.now()-410}];
-   return {undo(){paths.pop();points.clear();cursor.down=false;request()},reset(){paths=[];points.clear();cursor.down=false;request()},destroy(){if(!water)canvasStates[type]=paths;cancelAnimationFrame(raf);observer.disconnect()}};
+   return {
+     paint:request,
+     undo(){paths.pop();dirty=true;points.clear();cursor.down=false;request()},
+     reset(){paths=[];dirty=true;points.clear();ringTime.clear();cursor.down=false;request()},
+     destroy(){
+       disposed=true;
+       if(!water)canvasStates[type]=paths;
+       cancelAnimationFrame(raf);observer.disconnect();
+       c.onfocus=c.onblur=null;points.clear();ringTime.clear();
+       if(layer){layer.width=0;layer.height=0}
+     }
+   };
  }
  function mount(){
    if(toy)api.stopFeedback();toy?.destroy();host.replaceChildren();
@@ -228,8 +261,8 @@ window.initPlay=api=>{
    if(kind==='pop'&&variant)guide.textContent=variant===1?'Stryg over boblerne. De hopper selv op.':'Tryk på en boble, og send en bølge gennem pladen.';
  }
  const undo=document.createElement('button');undo.id='undo-line';undo.title='Fortryd sidste streg';undo.setAttribute('aria-label',undo.title);undo.innerHTML=api.icon('undo-2',19);undo.onclick=()=>toy?.undo?.();document.querySelector('.action-row').prepend(undo);
- document.querySelector('#reset').onclick=()=>{api.stopFeedback();toy.reset();api.feedback('tap')};
+ document.querySelector('#reset').onclick=()=>{if(!active||!toy)return;api.stopFeedback();toy.reset();api.feedback('tap')};
  portrait.addEventListener('change',()=>{if(active&&library.current==='pop')mount()});
- return {enter(){active=true;mount()},leave(){active=false;api.stopFeedback();toy?.destroy();toy=null;host.replaceChildren()},paint(){toy?.paint?.()}};
+ return {overview:()=>library.overview(),enter(){active=true;mount()},leave(){active=false;api.stopFeedback();toy?.destroy();toy=null;host.replaceChildren()},paint(){toy?.paint?.()}};
 };
 })();

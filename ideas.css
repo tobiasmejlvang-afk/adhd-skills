@@ -64,3 +64,34 @@
 .ix-export #idea-copy{margin:12px 10px 0 0}
 #ideas #idea-text[readonly]{opacity:.64}
 @media(max-width:600px){#ideas .ix-head{padding-bottom:10px}#ideas .intro{font-size:.96rem}#ideas>.ix{margin-top:14px}#ideas .ix-empty{font-size:.96rem}#idea-text{height:86px}#idea-log{max-height:34dvh}}
+
+#ideas #idea-info{margin:12px 0;color:#e4cbb9;line-height:1.45;font-size:.95rem}
+#ideas #idea-info button{min-height:32px;text-decoration:underline;text-underline-offset:3px}
+#ideas #idea-chooser{max-height:90dvh;overflow-y:auto;padding:21px}
+#idea-chooser summary{cursor:pointer;min-height:52px;color:#ffbe87;font-weight:840;padding-block:14px}
+#idea-chooser details{border-top:1px solid #fff2}
+#idea-chooser label{display:block;color:#ffe4ce;margin-bottom:16px}
+#idea-online :is(input[type=password],select){display:block;width:100%;margin-top:5px;border:1px solid #9a7f69;border-radius:12px;min-height:46px;background:#151419;color:#fff;padding-inline:12px}
+#idea-online a{color:#ffb16e;text-underline-offset:2px;text-decoration:underline}
+#idea-online label.ix-consent{display:flex;align-items:flex-start;gap:8px;cursor:pointer}
+#idea-agree{flex:none;width:22px;height:22px;margin:0}
+#ideas #idea-error{color:#ffc185}
+#idea-connect{margin:10px 0 20px}
+#idea-quick{margin:18px 0}
+#idea-chooser :focus-visible{outline:2px solid #ffb56e;outline-offset:3px}
+#ideas .ix-btn,#ideas .ix-choice{overflow-wrap:normal}
+#ideas .ix-head h2,#ideas #idea-model{overflow-wrap:normal}
+#idea-list{max-width:38%}
+#ideas .ix-msg p{line-height:1.46}
+#ideas .ix-head{padding-bottom:10px}
+#ideas #idea-text{min-height:72px}
+#idea-chooser .dialogtitle{align-items:center}
+#ideas .ix-empty{font-size:.99rem}
+@media(max-width:440px){
+ #ideas .ix-head{gap:9px}
+ #ideas #idea-list{font-size:.85rem;padding:8px 10px}
+ #ideas .ix-msg{max-width:100%;padding:10px 12px}
+ #ideas #idea-info{font-size:.86rem}
+ #ideas #idea-log{max-height:38dvh}
+}
+@media(max-width:355px){#ideas .ix-bot{display:none}#ideas .ix-run button{padding-inline:7px}}
