@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101014">
+<meta name="description" content="En pause til hænder og hoved. Prøv fingerleg, fokus, tanker, lyde og vejrtrækning i dit eget tempo.">
+<title>Pusterum · Fingerleg</title>
+<link rel="icon" href="puls.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preload" href="nunito.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="plan.css">
+<link rel="stylesheet" href="sounds.css">
+<link rel="stylesheet" href="toys.css">
+</head>
+<body>
+<div class="land" aria-hidden="true"></div>
+<header>
+ <div class="top">
+  <a class="brand" href="#play" aria-label="Pusterum, gå til fingerleg"><img width="45" height="45" src="puls.svg" alt="">Pusterum</a>
+  <nav aria-label="Værktøjer">
+   <a href="#play" aria-current="page"><i data-i="hand"></i>Fingerleg</a>
+   <a href="#focus"><i data-i="timer"></i>Fokus<span id="clock-mini" hidden></span></a>
+   <a href="#notes"><i data-i="notebook-pen"></i>Tanker</a>
+   <a href="#sounds"><i data-i="audio-lines"></i>Lyde<span id="sound-dot" hidden aria-label="Afspiller"></span></a>
+   <a href="#breath"><i data-i="wind"></i>Åndedræt</a>
+  </nav>
+  <div class="tools">
+   <button id="full" aria-label="Fuld skærm" title="Fuld skærm"><i data-i="maximize"></i></button>
+   <button id="settings" aria-label="Indstillinger" title="Indstillinger"><i data-i="settings"></i></button>
+  </div>
+ </div>
+</header>
+<main>
+<section id="play" aria-labelledby="toy-heading">
+ <div class="play-title">
+  <h1 id="toy-heading" class="page-title"><svg class="rays" viewBox="0 0 34 36" aria-hidden="true"><path d="M29 12L19 3M22 21L5 16M22 30L9 33"/></svg><span>Bobler</span><svg class="rays" viewBox="0 0 34 36" aria-hidden="true"><path d="M29 12L19 3M22 21L5 16M22 30L9 33"/></svg></h1>
+  <p class="intro" id="guide" aria-live="polite">Tryk eller stryg fingeren hen over boblerne.</p>
+ </div>
+ <div id="arena" role="group" aria-labelledby="toy-heading" aria-describedby="guide"></div>
+ <div class="action-row">
+  <button id="reset"><i data-i="rotate-ccw"></i><span>Nulstil</span></button>
+  <button id="sound" aria-pressed="false"><i data-i="volume-x"></i>Lyd</button>
+  <button id="buzz" aria-pressed="false"><i data-i="vibration"></i>Vibration</button>
+ </div>
+ <div id="dock" role="group" aria-label="Vælg fingerleg"></div>
+</section>
+<section id="focus" hidden></section>
+<section id="notes" hidden></section>
+<section id="sounds" hidden></section>
+<section id="breath" hidden>
+ <h1 class="page-title">Åndedræt</h1>
+ <p class="intro">Følg cirklen i et tempo, der føles rart.</p>
+ <div class="panel breath-panel">
+ <div id="flower">
+ <svg viewBox="-150 -150 300 300" aria-hidden="true" id="petals"></svg>
+ <div class="breath-text"><span id="phase" role="status">Tag en pause</span><b id="count"></b></div>
+ </div>
+ <div class="choices" aria-label="Tempo" role="group"><button data-tempo="3" aria-pressed="false">3 sek. ind og ud</button><button data-tempo="4" aria-pressed="true">4 ind · 6 ud</button><button data-tempo="5" aria-pressed="false">5 sek. ind og ud</button></div>
+ <div class="breath-actions"><button class="primary" id="breathe"><i data-i="play"></i>Start</button><button id="breath-reset" aria-label="Nulstil øvelsen" title="Nulstil øvelsen"><i data-i="rotate-ccw"></i></button></div>
+ <p id="b-time">1 minut</p>
+ </div>
+</section>
+</main>
+<dialog id="prefs" class="panel" aria-labelledby="pref-title">
+ <div class="dialogtitle"><h2 id="pref-title">Indstillinger</h2><button aria-label="Luk indstillinger" id="close"><i data-i="x"></i></button></div>
+ <div id="switches"></div>
+ <label class="volume" for="glow">Lys i boblerne<input type="range" min="22" max="100" value="100" id="glow"></label>
+ <label class="volume" for="level">Lydstyrke for effekter<input type="range" min="1" max="100" value="45" id="level"></label>
+ <div class="pick-palette"><h3>Boblernes farver</h3><div class="choices"><button data-color="spring">Neon</button><button data-color="ocean">Rav</button><button data-color="sand">Ild</button></div></div>
+ <p class="hint" id="buzz-warning" hidden>Vibration er ikke tilgængelig i denne browser.</p>
+ <p class="hint">Dine tanker, timer og valg gemmes kun i denne browser. Du kan bruge værktøjerne med touch, mus og tastatur. Brug piletasterne på boblepladen og mellemrum til at trykke.</p>
+ <button id="erase">Ryd lokale data</button><div id="confirm" hidden><p>Vil du slette alle tanker og nulstille timer og indstillinger i denne browser?</p><button id="cancel">Annuller</button><button id="erase-yes">Ja, slet</button></div>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="icons.js"></script>
+<script src="plan.js"></script>
+<script src="sounds.js"></script>
+<script src="toys.js"></script>
+<script src="play.js"></script>
+<script src="app.js"></script>
+</body></html>
